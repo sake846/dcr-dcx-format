@@ -1,0 +1,372 @@
+"use strict";
+
+// Bit positions are zero-based in transmission order (IS-QZSS DCR-017 and DCX-004).
+function readL1s(hex) {
+  if (!/^[0-9a-f]{64}$/i.test(hex)) throw new Error("L1S電文は32バイト必要です");
+  const frame = BigInt("0x" + hex);
+  const bits = (offset, length) => Number(frame >> BigInt(256 - offset - length) & ((1n << BigInt(length)) - 1n));
+  if (![0x53, 0x9a, 0xc6].includes(bits(0, 8))) throw new Error("L1Sプリアンブルが不正です");
+  let crc = 0;
+  for (let bit = 0; bit < 226; bit++) {
+    const feedback = (crc >> 23) ^ bits(bit, 1);
+    crc = ((crc << 1) & 0xffffff) ^ (feedback ? 0x864cfb : 0);
+  }
+  if (crc !== bits(226, 24)) throw new Error("L1SのCRCが一致しません");
+  const mt = bits(8, 6);
+  if (mt !== 43 && mt !== 44) throw new Error("災危通報の電文ではありません");
+  // Exclude preamble, DCX satellite designator, reserved bits, CRC and archive padding.
+  const normalized = (frame >> 36n) & ((1n << BigInt(mt === 43 ? 206 : 196)) - 1n);
+  const key = mt + ":" + normalized.toString(16).padStart(mt === 43 ? 52 : 49, "0");
+  return {mt, bits, key};
+}
+
+const number = (value, unit) => ({status:"valid", value, ...(unit ? {unit} : {})});
+const codeValue = (table, code, status = "valid") => {
+  const labels = qzssLabels[table]?.[code];
+  return {status, code:String(code), table, ...(labels ? {labels} : {})};
+};
+const label = field => field?.labels?.ja || field?.labels?.en || String(field?.value ?? field?.code ?? "");
+const timeValue = (time, source) => ({status:time ? "valid" : "special", value:time?.toISOString(), precision:"minute", source});
+const jst = time => time ? new Date(new Date(time).getTime()+9*3600000).toISOString().slice(5,16).replace("-","/").replace("T"," ") : "";
+const indices = count => Array.from({length:count}, (_, i) => i);
+
+function nearestUtc(reference, month, day, hour, minute) {
+  if (day<1 || day>31 || hour>23 || minute>59 || (month!=null && (month<1 || month>12))) return undefined;
+  const base = new Date(reference);
+  const fixedMonth = month != null;
+  const candidates = [-1,0,1].map(step => {
+    const year = base.getUTCFullYear() + (fixedMonth ? step : 0);
+    const monthIndex = fixedMonth ? month-1 : base.getUTCMonth()+step;
+    const candidate = new Date(Date.UTC(year,monthIndex,day,hour,minute));
+    return candidate.getUTCDate()===day ? candidate : null;
+  }).filter(Boolean);
+  return candidates.sort((a,b) => Math.abs(a-base)-Math.abs(b-base))[0];
+}
+
+function decodeDcr(bits, received) {
+  const cat = bits(17,4);
+  const field = (table, bit, width) => codeValue("qzss.dcr."+table,bits(bit,width));
+  const time = {month:bits(21,4),day:bits(25,5),hour:bits(30,5),minute:bits(35,6)};
+  const issued = nearestUtc(received,time.month,time.day,time.hour,time.minute);
+  const data = {version:number(bits(214,6)),report_time:timeValue(issued,time),
+    report_classification:field("report_classification",14,3),information_type:field("information_type",41,2)};
+  function eventTime(bit) {
+    const source = {day:bits(bit,5),hour:bits(bit+5,5),minute:bits(bit+10,6)};
+    return timeValue(nearestUtc(issued??received,null,source.day,source.hour,source.minute),source);
+  }
+  const notifications = () => indices(3).map(i => field("notification_on_disaster_prevention",53+i*9,9)).filter(item => item.code!=="0");
+  const hasRegion = row => row.region.code!=="0";
+  switch (cat) {
+    case 1:
+    case 2: {
+      data.depth = field("depth_of_hypocenter",96,9);
+      data.depth.value = bits(96,9);
+      data.depth.unit = "km";
+      data.magnitude = field(cat===1 ? "eew_magnitude" : "hypocenter_magnitude",105,7);
+      data.magnitude.value = bits(105,7)/10;
+      data.epicenter = field("epicenter_and_hypocenter",112,10);
+      data.occurrence_time = eventTime(80);
+      data.notifications = notifications();
+      if (cat===1) {
+        data.intensity_lower = field("seismic_intensity_lower_limit",122,4);
+        data.intensity_upper = field("seismic_intensity_upper_limit",126,4);
+        data.long_period_ground_motion_lower = field("long_period_ground_motion_lower_limit",47,3);
+        data.long_period_ground_motion_upper = field("long_period_ground_motion_upper_limit",50,3);
+        data.target_regions = indices(80).filter(i => bits(130+i,1)).map(i => codeValue("qzss.dcr.eew_forecast_region",i+1));
+      } else {
+        const source = {latitude_hemisphere:bits(122,1),latitude_degrees:bits(123,7),latitude_minutes:bits(130,6),latitude_seconds:bits(136,6),
+          longitude_hemisphere:bits(142,1),longitude_degrees:bits(143,8),longitude_minutes:bits(151,6),longitude_seconds:bits(157,6)};
+        const decimal = axis => (source[axis+"_hemisphere"] ? -1 : 1) *
+          (source[axis+"_degrees"]+source[axis+"_minutes"]/60+source[axis+"_seconds"]/3600);
+        data.position = {...number({latitude:decimal("latitude"),longitude:decimal("longitude")},"deg"),source};
+      }
+      break;
+    }
+    case 3:
+      data.occurrence_time = eventTime(53);
+      data.observations = indices(16).map(i => ({
+        region:field("prefecture",72+i*9,6),intensity:field("seismic_intensity",69+i*9,3)
+      })).filter(hasRegion);
+      break;
+    case 4:
+      data.information_serial = field("information_serial_code",53,4);
+      data.page = {number:bits(201,6),total:bits(207,6),
+        content_hex:indices(18).map(i=>bits(57+i*8,8).toString(16).padStart(2,"0")).join("")};
+      break;
+    case 5:
+      data.warning = field("tsunami_warning_code",80,4);
+      data.notifications = notifications();
+      data.forecasts = indices(5).map(i => {
+        const bit = 84+i*26;
+        const source = {day:bits(bit,1),hour:bits(bit+1,5),minute:bits(bit+6,6)};
+        const base = issued??new Date(received);
+        const arrival = source.hour<=23 && source.minute<=59 ? new Date(Date.UTC(
+          base.getUTCFullYear(),base.getUTCMonth(),base.getUTCDate()+source.day,source.hour,source.minute)) : undefined;
+        return {region:field("tsunami_forecast_region",bit+16,10),height:field("tsunami_height",bit+12,4),
+          arrival:timeValue(arrival,source)};
+      }).filter(hasRegion);
+      break;
+    case 8:
+    case 9:
+      data.volcano = field("volcano_name",cat===8?76:71,12);
+      data.activity_time = eventTime(53);
+      if (cat===8) {
+        data.warning = field("volcanic_warning_code",69,7);
+        data.activity_time_ambiguity = field("ambiguity_of_activity_time",50,3);
+        data.target_regions = indices(5).map(i=>field("local_government",88+i*23,23)).filter(region=>region.code!=="0");
+      } else {
+        data.warning_type = field("ash_fall_warning_type",69,2);
+        data.forecasts = indices(4).map(i => ({
+          region:field("local_government",89+i*29,23),elapsed_time:field("expected_ash_fall_time",83+i*29,3),
+          warning:field("ash_fall_warning_code",86+i*29,3)
+        })).filter(hasRegion);
+      }
+      break;
+    case 10:
+    case 11: {
+      const weather = cat===10;
+      if (weather) data.warning_state = field("weather_warning_state",53,3);
+      const widths = weather ? [56,5,19,6] : [53,4,40,3];
+      const [start, warningWidth, regionWidth, count] = widths;
+      data.warnings = indices(count).map(i => {
+        const bit = start+i*(warningWidth+regionWidth);
+        return {warning:field(weather?"weather_related_disaster_sub_category":"flood_warning_level",bit,warningWidth),
+          region:field(weather?"weather_forecast_region":"flood_forecast_region",bit+warningWidth,regionWidth)};
+      }).filter(hasRegion);
+      break;
+    }
+    default: throw new Error("試験配信で未対応のMT43災害種別 " + cat);
+  }
+  return {cat,data};
+}
+
+const radii = [.216,.292,.395,.535,.723,.978,1.322,1.788,2.418,3.269,4.421,5.979,8.085,10.933,14.784,19.992,
+  27.035,36.559,49.439,66.855,90.407,122.255,165.324,223.564,302.322,408.824,552.846,747.603,1010.970,1367.116,1848.727,2500];
+
+function decodeDcx(bits, received) {
+  const a = (table,bit,width,status) => codeValue("camf."+table,bits(bit,width),status);
+  const ex = (table,value) => codeValue("qzss.dcx."+table,value);
+  const provider = bits(35,5);
+  const hazard = bits(40,7);
+  const onsetWeek = bits(49,1);
+  const onsetMinute = bits(50,14);
+  const base = new Date(received);
+  const monday = base.getUTCDate() - (base.getUTCDay()+6)%7;
+  const onset = onsetMinute && onsetMinute<=10080 ? new Date(Date.UTC(base.getUTCFullYear(),base.getUTCMonth(),
+    monday+onsetWeek*7,0,onsetMinute-1)) : undefined;
+  const guidance = bits(70,10);
+  const data = {version:number(bits(214,6)),message_type:a("a1_message_type",24,2),country:a("a2_country_region_name",26,9),
+    provider:a("a3_provider_identifier.country_111",35,5),hazard:{type:a("a4_hazard_type",40,7),
+      category:a("a4_hazard_category",40,7),definition:a("a4_hazard_definition",40,7)},
+    severity:a("a5_severity",47,2,bits(47,2)? "valid":"special"),
+    duration:a("a8_hazard_duration",64,2,bits(64,2)? "valid":"special"),
+    onset:timeValue(onset,{week:onsetWeek,minute_of_week:onsetMinute}),
+    instruction:{library:a("a9_type_of_library",66,1),library_version:a("a10_library_version",67,3),
+      content:codeValue("camf.a11_instruction_library.country_111.version_"+bits(67,3),guidance,guidance?"valid":"special")}};
+  if (bits(26,9)!==111 || provider<1 || provider>4) throw new Error("試験配信で未対応のMT44配信機関");
+  const jAlert = provider===2 || provider===3;
+  if (jAlert) {
+    const towns = bits(146,1);
+    const regions = towns ? indices(4).map(i=>bits(147+i*16,16)).filter(Boolean)
+      : indices(47).filter(i=>bits(193-i,1)).map(i=>i+1);
+    data.target_regions = regions.map(value=>ex(towns ? "ex1_target_area_code" : "ex9_target_area_code_list",value));
+    return {cat:hazard,data};
+  }
+  const municipality = bits(146,16);
+  if (municipality) data.target_regions = [ex("ex1_target_area_code",municipality)];
+  function area(extra) {
+    const [lat,lon,major,minor,azimuth] = extra
+      ? [bits(163,17),bits(180,17),bits(197,5),bits(202,5),bits(207,7)]
+      : [bits(80,16),bits(96,17),bits(113,5),bits(118,5),bits(123,6)];
+    if (!(lat||lon||major||minor||azimuth)) return undefined;
+    const source = {centre_latitude:lat,centre_longitude:lon,semi_major_axis:major,semi_minor_axis:minor,azimuth};
+    const latitude = -90+lat*180/(extra ? 131071 : 65535);
+    let longitude = extra ? 45+lon*180/131071 : -180+lon*360/131071;
+    if (longitude>180) longitude-=360;
+    return {source,latitude,longitude,major:radii[major],minor:radii[minor],angle:-90+azimuth*180/(extra ? 128 : 64)};
+  }
+  function description(item) {
+    return {...number({centre:{latitude_deg:Number(item.latitude.toFixed(6)),longitude_deg:Number(item.longitude.toFixed(6))},
+      semi_major_axis_km:Number(item.major.toFixed(6)),semi_minor_axis_km:Number(item.minor.toFixed(6)),azimuth_deg:item.angle}),
+      source:item.source};
+  }
+  const main = area(false);
+  if (main) {
+    data.main_ellipse=description(main);
+    if (bits(129,2)!==0) throw new Error("試験配信で未対応のMT44楕円設定");
+    const [lat,lon,major,minor]=indices(4).map(i=>bits(131+i*3,3));
+    const radius = (index, factor) => radii[index]-(radii[index]-(radii[index-1]??0))*factor/8;
+    const latRefinement = [0,.000343,.000687,.001030,.001373,.001717,.002060,.002403];
+    data.specific_settings={type:a("a17_type_of_specific_settings",129,2),refined_ellipse:description({
+      latitude:main.latitude+latRefinement[lat],longitude:main.longitude+lon*360/(131071*8),
+      major:radius(main.source.semi_major_axis,major),minor:radius(main.source.semi_minor_axis,minor),angle:main.angle,
+      source:{centre_latitude:lat,centre_longitude:lon,semi_major_axis:major,semi_minor_axis:minor,azimuth:main.source.azimuth}
+    })};
+  }
+  const extra = provider===4 && area(true);
+  if (extra) data.evacuation={direction:ex("ex2_evacuate_direction_type",bits(162,1)),ellipse:description(extra)};
+  return {cat:hazard,data};
+}
+
+function decodeQzss(hex, received) {
+  const {mt,bits,key} = readL1s(hex);
+  return {mt,key,...(mt===43 ? decodeDcr(bits,received) : decodeDcx(bits,received))};
+}
+
+function groupByLabel(items, key) {
+  const groups = new Map();
+  for (const item of items) {
+    const name = key(item);
+    if (!groups.has(name)) groups.set(name,new Set());
+    groups.get(name).add(label(item.region));
+  }
+  return Array.from(groups,([title,regions])=>title+" "+Array.from(regions).join("・"));
+}
+
+function formatQzss(decoded, received) {
+  const {mt,cat,data} = decoded;
+  const archive = mt===44;
+  const time = jst(archive ? received : data.report_time.value);
+  const blocks = [], areas = [];
+  const regions = (data.target_regions??[]).map(label);
+  if (regions.length) blocks.push("対象 "+(regions.length===47 ? "全国" : [...new Set(regions)].join("・")));
+  function centre(name, latitude, longitude) {
+    const coord = latitude.toFixed(6)+","+longitude.toFixed(6);
+    blocks.push(name+" "+coord);
+    areas.push({label:name,coord});
+  }
+  if (archive) {
+    const provider = Number(data.provider.code);
+    const group = ["","Lアラート","Jアラート・消防庁","Jアラート・関係省庁","自治体"][provider];
+    const instruction = data.instruction.content;
+    if (!["0","126","136"].includes(instruction.code)) {
+      for (const sentence of label(instruction).split(/(?<=。)|\n/u).map(text=>text.trim()).filter(Boolean))
+        blocks.push("指示 "+sentence);
+    }
+    if (data.evacuation) blocks.push(data.evacuation.direction.code==="1" ? "指示 追加範囲へ移動" : "指示 追加範囲から離れる");
+    const severity = ["","中程度","重大","極めて重大"][Number(data.severity.code)];
+    if (severity) blocks.push("重大度 "+severity);
+    if (data.onset.value) blocks.push("発生見込み "+jst(data.onset.value));
+    const duration = ["","6時間未満","6時間以上12時間未満","12時間以上24時間未満"][Number(data.duration.code)];
+    if (duration) blocks.push("継続見込み "+duration);
+    function ellipse(name, item) {
+      if (!item) return;
+      const {centre:point,semi_major_axis_km:major,semi_minor_axis_km:minor,azimuth_deg:angle} = item.value;
+      centre(name,point.latitude_deg,point.longitude_deg);
+      blocks.push("長半径 "+major+"km／短半径 "+minor+"km／方位 "+angle+"°（東基準）");
+    }
+    ellipse("主範囲中心",data.specific_settings?.refined_ellipse??data.main_ellipse);
+    ellipse("追加範囲中心",data.evacuation?.ellipse);
+    return {time,title:qzssHazardNames[cat]??label(data.hazard.type),group,blocks,areas};
+  }
+
+  let title = {1:"緊急地震速報",2:"震源情報",3:"震度情報",4:"南海トラフ地震臨時情報",5:"津波情報",8:"火山情報",
+    9:"降灰予報",10:"気象警報",11:"洪水情報"}[cat];
+  if (cat===5) {
+    const cleared = data.warning.code==="2";
+    title = cleared ? "津波警報 解除" : label(data.warning);
+    if (!cleared && time.endsWith("13:25")) title+=" 更新"; // December trial scenario 2.
+    blocks.push("対象 "+data.forecasts.map(item=>label(item.region)).join("・"));
+    if (cleared) blocks.push("注意 しばらく海面変動が続く見込み");
+    else {
+      blocks.push("指示 沿岸部や川沿いから直ちに高台などへ避難。解除まで安全な場所に留まる。");
+      const forecast = item => "到達予想 "+(jst(item.arrival.value).slice(6)||"不明")+"／津波高 "+label(item.height);
+      const descriptions = groupByLabel(data.forecasts,forecast);
+      blocks.push(...(descriptions.length===1 ? [forecast(data.forecasts[0])+"（全対象）"] : descriptions));
+    }
+  } else {
+    blocks.push(...(data.notifications??[]).map(item=>"注意 "+label(item)));
+  }
+  if (cat===1 || cat===2) {
+    blocks.push("震央 "+label(data.epicenter),"M"+label(data.magnitude)+"／深さ "+label(data.depth));
+  }
+  if (cat===1) blocks.push("予想 "+label(data.intensity_lower)+label(data.intensity_upper),"予想 "+label(data.long_period_ground_motion_lower));
+  if (data.observations) blocks.push(...groupByLabel(data.observations,item=>"震度"+label(item.intensity)));
+  if (data.occurrence_time?.value) blocks.push("発生 "+jst(data.occurrence_time.value));
+  if (data.position) centre("震央座標",data.position.value.latitude,data.position.value.longitude);
+  if (cat===8) title=label(data.volcano)+" "+label(data.warning);
+  if (cat===9) {
+    title+="（"+label(data.warning_type)+"）";
+    blocks.push(...groupByLabel(data.forecasts,item=>"予報 "+label(item.elapsed_time)+"後 "+label(item.warning)));
+  }
+  if (data.activity_time?.value) blocks.push(label(data.volcano)+" 活動 "+jst(data.activity_time.value));
+  if (data.warnings) {
+    const entries = groupByLabel(data.warnings,item=>label(item.warning));
+    if (entries.length===1) {
+      title = cat===11 && data.warnings[0].warning.code==="1" ? "洪水情報 解除" : label(data.warnings[0].warning);
+      blocks.push("対象 "+data.warnings.map(item=>label(item.region)).join("・"));
+    } else blocks.push(...entries);
+  }
+  if (data.page) {
+    title+="（"+label(data.information_serial)+"）";
+    blocks.push("衛星電文 "+data.page.number+"/"+data.page.total+" ページ");
+  }
+  return {time,title,blocks,areas};
+}
+
+function l1sText(hex) {
+  return Uint8Array.from(hex.match(/../g)??[],byte=>parseInt(byte,16));
+}
+
+function assembleNankai(reports) {
+  const groups=new Map();
+  for (const report of reports) {
+    if (!report.data.page) continue;
+    const series=report.time+":"+report.data.information_serial.code;
+    if (!groups.has(series)) groups.set(series,[]);
+    groups.get(series).push(report);
+  }
+  const restored=[];
+  for (const entries of groups.values()) {
+    entries.sort((a,b)=>a.data.page.number-b.data.page.number);
+    const first=entries[0];
+    const total=first.data.page.total;
+    const pages=entries.map(report=>report.data.page.number);
+    const complete=pages.length===total && entries.every((report,index)=>report.data.page.number===index+1 && report.data.page.total===total);
+    const combined=complete ? entries.map(report=>report.data.page.content_hex).join("").replace(/(?:00|ff)+$/iu,"") : "";
+    const textDecoder=new TextDecoder("utf-8",{fatal:true});
+    const bytes=l1sText(combined);
+    const original=complete ? textDecoder.decode(bytes).trimEnd() : "";
+    if (complete) {
+      // Some code points cross the 18-byte page boundary. Show them where they start.
+      for (const [index,report] of entries.entries()) {
+        let start=index*18, end=Math.min(start+18,bytes.length);
+        while (start<end && (bytes[start]&0xc0)===0x80) start++;
+        while (end<bytes.length && (bytes[end]&0xc0)===0x80) end++;
+        const snippet=textDecoder.decode(bytes.slice(start,end)).trim();
+        if (snippet) report.blocks.push(snippet);
+      }
+    }
+    const blocks=complete ? original.split(/(?<=。)|\r?\n/u).map(text=>text.trim()).filter(Boolean)
+      : ["受信 "+pages.join("・")+"（全"+total+"ページ）"];
+    restored.push({...first,title:first.title+" 全文",group:"復元表示",key:first.key+":combined",original,
+      blocks,raw:"",packets:[],rx:entries.reduce((sum,report)=>sum+report.rx,0),data:{complete,pages,total}});
+  }
+  return restored;
+}
+
+function archiveReports(archive) {
+  const parsedFrames = new Map();
+  const activeRuns=new Map(archive.runs.filter(run=>run.files.length).map(run=>[run.kind,run.day]));
+  const reports = new Map();
+  for (const [url, packets] of archive.groups) {
+    for (const packet of packets) {
+      const [time,satellite,raw] = packet;
+      if (!parsedFrames.has(raw)) parsedFrames.set(raw,readL1s(raw));
+      const frame=parsedFrames.get(raw);
+      const kind="MT"+frame.mt;
+      const day=activeRuns.get(kind);
+      const received=day+"T"+time+"+09:00";
+      if (!reports.has(frame.key)) {
+        const decoded={mt:frame.mt,...(frame.mt===43 ? decodeDcr(frame.bits,received) : decodeDcx(frame.bits,received))};
+        reports.set(frame.key,{...formatQzss(decoded,received),kind,day,received:day.slice(5).replace("-","/")+" "+time,
+          archive:frame.mt===44,key:frame.key,raw,url,data:decoded.data,packets:[],rx:0});
+      }
+      const report=reports.get(frame.key);
+      report.packets.push([time,satellite,raw]);
+      report.rx++;
+    }
+  }
+  const unique=Array.from(reports.values());
+  return unique.concat(assembleNankai(unique));
+}

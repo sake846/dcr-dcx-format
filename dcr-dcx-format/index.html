@@ -152,14 +152,16 @@ ul{padding-left:20px}
 <summary>衛星の配信記録と元の電文</summary>
 <p id="raw-note"></p>
 <div id="repetitions"></div>
-<p><a href="https://github.com/nbtk/azarashi">復号ライブラリ azarashi 0.17.1</a></p>
+<p>元のL1S電文をブラウザで復号しています。</p>
 </details>
 </div>
 </main>
+<script src="qzss-code-tables.js"></script>
 <script src="qzss-trial-data.js"></script>
+<script src="qzss-decoder.js"></script>
 <script>
 "use strict";
-const scenarios = qzssArchive.reports;
+const scenarios = archiveReports(qzssArchive);
 const archive = "https://sys.qzss.go.jp/dod/api/get/l1s?id=";
 const encoder = new TextEncoder();
 const bytes = text => encoder.encode(text).length;
@@ -364,14 +366,7 @@ function parameterRows(data, path = "") {
 
 function sourceWording(report) {
   const data = report.data;
-  if (data.complete) {
-    const bytesByPage = nankaiPages.get(report.time);
-    if (bytesByPage?.length === data.total) {
-      const hex = bytesByPage.map(page => page.content_hex).join("").replace(/(?:00|ff)+$/i, "");
-      const raw = Uint8Array.from(hex.match(/../g), byte => parseInt(byte, 16));
-      return [new TextDecoder().decode(raw).trimEnd()];
-    }
-  }
+  if (report.original) return [report.original];
   if (data.page) return report.blocks.slice(1);
   const instruction = data.instruction?.content;
   return [
@@ -379,14 +374,6 @@ function sourceWording(report) {
     instruction?.status === "valid" && (instruction.labels?.ja || instruction.labels?.en),
     data.evacuation?.direction?.labels?.ja || data.evacuation?.direction?.labels?.en
   ].filter(Boolean);
-}
-
-const nankaiPages = new Map();
-for (const report of scenarios) {
-  const page = report.data.page;
-  if (!page) continue;
-  if (!nankaiPages.has(report.time)) nankaiPages.set(report.time, []);
-  nankaiPages.get(report.time)[page.number - 1] = page;
 }
 
 function renderOriginal(report) {
@@ -412,7 +399,7 @@ function renderOriginal(report) {
   for (const [time, satellite, raw] of report.packets) {
     const row = body.insertRow();
     row.insertCell().textContent = time;
-    const file = satellite + "_2026" + report.received.slice(0,5).replace("/","") + ".l1s";
+    const file = satellite + "_" + report.day.replaceAll("-","") + ".l1s";
     row.insertCell().append(link(archive + file, satellite));
     row.insertCell().textContent = raw;
   }
@@ -453,6 +440,10 @@ async function verify() {
     if (packets.some(packet => bytes(packet) > limit || !packet.startsWith(heading(report)))) throw new Error("Invalid packet");
     const body = packets.flatMap(packet => packet.split("\n").slice(1).filter(line => !/^\[[0-9A-F]{4} \d+\/\d+\]$/.test(line)));
     if (body.join("") !== report.blocks.join("")) throw new Error("Packet content changed");
+  }
+  for (const run of snapshots) {
+    const decoded = scenarios.filter(report => report.kind === run.kind && report.raw);
+    if (decoded.length !== run.distinct) throw new Error("Archive report count mismatch");
   }
   if (scenarios.reduce((count, report) => count + report.packets.length, 0) !== observations) throw new Error("Archive frame count mismatch");
   document.documentElement.dataset.verified = "true";
