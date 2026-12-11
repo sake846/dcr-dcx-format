@@ -45,7 +45,7 @@ th{position:sticky;top:0;background:var(--paper)}
 #repetitions td:last-child{font-family:monospace}
 a{color:var(--teal);text-underline-offset:.18em}
 #summary{margin:16px 0 12px;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}
-#summary strong{font-size:1.15rem}
+#summary strong{font-size:1.15rem;white-space:pre-line}
 #summary span{color:var(--muted);font-size:.9rem}
 .previews{display:grid;grid-template-columns:1fr 1.65fr;gap:16px;align-items:start}
 .hardware{display:grid;gap:12px;min-width:0}
@@ -169,7 +169,9 @@ const limit = 200;
 const $ = id => document.getElementById(id);
 
 function heading(report) {
-  return report.time + " [" + (report.archive ? "試験" : "訓練") + "] " + report.title;
+  const category = report.archive ? "[試験]" : "[訓練]";
+  const timeLabel = report.archive ? "配信" : "発表";
+  return category + " " + report.time + " " + timeLabel + "\n" + report.title;
 }
 
 async function packetize(report) {
@@ -178,7 +180,7 @@ async function packetize(report) {
   const blocks = report.blocks.slice();
   const all = [header, ...blocks].join("\n");
   if (bytes(all) <= limit) return [all];
-  const hash = await crypto.subtle.digest("SHA-256", encoder.encode(JSON.stringify([header, blocks])));
+  const hash = await crypto.subtle.digest("SHA-256", encoder.encode(JSON.stringify([report.time, report.archive, report.title, blocks])));
   const id = Array.from(new Uint8Array(hash).slice(0, 2), part => part.toString(16).padStart(2,"0")).join("").toUpperCase();
   let digits = 1;
   let packets;
@@ -262,7 +264,9 @@ function renderDevice(id, width, height, packets, report) {
   for (const packet of packets) {
     const entry = element("div","packet");
     if (phone) entry.append(element("div","meta","QZSS ・ " + receiveTime));
-    const bubbleText = (phone ? "" : "QZSS " + receiveTime + "\n") + (compact ? packet.replaceAll("\n"," ") : packet);
+    const firstBreak = packet.indexOf("\n");
+    const chatText = compact ? packet.slice(0, firstBreak + 1) + packet.slice(firstBreak + 1).replaceAll("\n", " ") : packet;
+    const bubbleText = (phone ? "" : "QZSS " + receiveTime + "\n") + chatText;
     entry.append(element("div","bubble",bubbleText));
     thread.append(entry);
   }
@@ -423,7 +427,7 @@ async function render() {
   order.disabled = packets.length < 2;
   const shown = order.checked && !order.disabled ? packets.slice().reverse() : packets;
   $("source").replaceChildren(link(report.url,"公式試験資料"), " ・ ", report.archive
-    ? "MT44の先頭は配信記録時刻（発表時刻欄なし）" : "MT43の先頭は原報の発表時刻をJSTに変換");
+    ? "MT44は配信記録時刻を表示" : "MT43は原報の発表時刻をJSTで表示");
   $("summary").replaceChildren(element("strong","",heading(report)),
     element("span","",packets.length ? "Mesh " + packets.length + "通 ・ " + packets.map(bytes).join(" / ") + " バイト（各通最大200）"
       : "全ページが揃うまでMesh送信を保留"),
@@ -445,7 +449,7 @@ async function verify() {
     const packets = await packetize(report);
     if (report.data.complete === false && packets.length) throw new Error("Incomplete satellite report was split");
     if (packets.some(packet => bytes(packet) > limit || !packet.startsWith(heading(report)))) throw new Error("Invalid packet");
-    const body = packets.flatMap(packet => packet.split("\n").slice(1).filter(line => !/^\[[0-9A-F]{4} \d+\/\d+\]$/.test(line)));
+    const body = packets.flatMap(packet => packet.slice(heading(report).length + 1).split("\n").filter(line => !/^\[[0-9A-F]{4} \d+\/\d+\]$/.test(line)));
     if (body.join("") !== report.blocks.join("")) throw new Error("Packet content changed");
   }
   for (const run of snapshots) {
