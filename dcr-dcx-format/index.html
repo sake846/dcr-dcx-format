@@ -15,22 +15,34 @@ h2{margin:0;font-size:1.15rem}
 main{max-width:1276px;padding:20px 18px 42px;margin:auto}
 .control,.details{background:white;border:1px solid var(--line);border-radius:12px;padding:16px 20px}
 .controls{display:flex;flex-wrap:wrap;align-items:end;gap:15px 24px}
-.control label:first-child{flex:1 1 20rem}
+.report-layout{display:grid;grid-template-columns:minmax(240px,290px) minmax(0,1fr);gap:18px;align-items:start}
+.report-browser{position:sticky;top:12px;min-width:0}
+.report-content{min-width:0}
+#result-count{margin:8px 0;color:var(--muted);font-size:.9rem}
+#reports{list-style:none;margin:0;padding:0;max-height:clamp(12rem,calc(100vh - 262px),42rem);overflow:auto;border:1px solid var(--line);border-radius:8px}
+#reports li+li{border-top:1px solid var(--line)}
+.report-row{display:grid;gap:3px;width:100%;border:0;border-left:3px solid transparent;background:white;padding:9px 10px;text-align:left;font:inherit;color:var(--ink);cursor:pointer}
+.report-row:hover{background:#f3f8f5}
+.report-row[aria-current=true]{background:#e0f1e9;border-left-color:var(--teal)}
+.report-row:focus-visible{outline-offset:-3px}
+.report-row span{font-size:.82rem;color:var(--muted);overflow-wrap:anywhere}
+.report-row strong{font-size:.94rem;overflow-wrap:anywhere}
+.report-content .controls{gap:0 16px}
+.report-content .controls label{font-size:.9rem}
 label{display:block;font-weight:650}
 select{display:block;width:100%;font:inherit;color:inherit;margin-top:6px;padding:8px 12px;border:1px solid #93aaa2;border-radius:6px;background:white}
 input{accent-color:var(--teal)}
 .toggle{padding:9px 0}
 #source,.coverage{margin:12px 0 0;color:var(--muted)}
-.coverage{margin:0 0 12px}
-.filters{display:flex;align-items:end;flex-wrap:wrap;gap:12px;margin-bottom:10px}
-.filters label:nth-child(2){flex:1}
+.coverage{margin:6px 0 0;font-size:.85rem}
+.filters{display:grid;gap:8px;margin-top:12px}
 input[type=search]{display:block;width:100%;font:inherit;margin-top:6px;padding:8px 12px;border:1px solid #93aaa2;border-radius:6px;background:white}
 [hidden]{display:none!important}
 #repetitions{overflow:auto;max-height:24rem;margin-top:12px}
 table{border-collapse:collapse;width:100%;font-size:.88rem}
 td,th{padding:6px 8px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
 th{position:sticky;top:0;background:var(--paper)}
-td:last-child{font-family:monospace}
+#repetitions td:last-child{font-family:monospace}
 a{color:var(--teal);text-underline-offset:.18em}
 #summary{margin:16px 0 12px;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}
 #summary strong{font-size:1.15rem}
@@ -60,11 +72,19 @@ a{color:var(--teal);text-underline-offset:.18em}
 .phone .compose{right:12px;left:12px;bottom:10px;padding:8px 12px;font-size:.85rem;border-radius:16px}
 .details{margin-top:16px}
 .details summary{cursor:pointer;font-weight:700}
+.original-text{white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 8px;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:var(--paper);line-height:1.65}
+.details h3{margin:16px 0 8px;font-size:1rem}
+.parameter-scroll{overflow:auto;max-height:26rem}
+.parameter-table td,.parameter-table th{white-space:normal;vertical-align:top;overflow-wrap:anywhere}
+.parameter-table td:first-child{width:32%}
+.parameter-table td:last-child{width:9%;font-variant-numeric:tabular-nums}
+#decoded{max-height:28rem;overflow:auto}
 .payload{white-space:pre-wrap;overflow-wrap:anywhere;background:#f1f7f3;padding:10px;border-radius:6px;font:14px/1.6 monospace}
 .details p{margin:12px 0 0;color:var(--muted)}
 ul{padding-left:20px}
 :focus-visible{outline:2px solid #087e63;outline-offset:2px}
-@media(max-width:800px){.previews{grid-template-columns:1fr}.phone{margin:0}.control,.details{padding:14px}}
+@media(max-width:1140px){.previews{grid-template-columns:1fr}.phone{margin:0}}
+@media(max-width:760px){.report-layout{grid-template-columns:1fr}.report-browser{position:static}#reports{max-height:15rem}.control,.details{padding:14px}}
 </style>
 </head>
 <body>
@@ -73,21 +93,23 @@ ul{padding-left:20px}
 <h1>災危通報チャットプレビュー</h1>
 <p>12月第1回の試験電文を、スマートフォンとMUI端末で比較できます。</p>
 </header>
-<main>
-<section class="control" aria-label="表示設定">
+<main class="report-layout">
+<aside class="control report-browser" aria-labelledby="report-heading">
+<h2 id="report-heading">試験通報</h2>
 <p id="coverage" class="coverage"></p>
 <div class="filters">
 <label for="kind">通報種別<select id="kind"><option value="">すべて</option><option>MT43</option><option>MT44</option></select></label>
 <label for="search">検索<input id="search" type="search" placeholder="例：津波、函館、14:30"></label>
 </div>
-<div class="controls">
-<label for="scenario">試験通報<select id="scenario"></select></label>
+<p id="result-count" aria-live="polite"></p>
+<ul id="reports" aria-labelledby="report-heading"></ul>
+<p id="no-results" hidden>該当する試験通報がありません。</p>
+</aside>
+<div class="report-content" id="report-content">
+<div class="controls" role="group" aria-label="画面例の設定">
 <label class="toggle"><input id="compact" type="checkbox"> MUIの本文の改行を省く</label>
 <label class="toggle"><input id="reverse" type="checkbox" disabled> 分割片を逆順に表示</label>
 </div>
-<p id="source"></p>
-<p id="no-results" hidden>該当する試験通報がありません。</p>
-</section>
 <div id="summary" aria-live="polite"></div>
 <div class="previews" id="previews">
 <section class="device" id="phone">
@@ -102,6 +124,23 @@ ul{padding-left:20px}
 </section>
 </div>
 </div>
+<section class="details" aria-labelledby="original-heading">
+<h2 id="original-heading">元の通報</h2>
+<p id="source"></p>
+<h3>原文・指示文</h3>
+<div id="original-text"></div>
+<h3>通報パラメータ</h3>
+<div class="parameter-scroll" tabindex="0" aria-label="通報パラメータ表">
+<table class="parameter-table">
+<thead><tr><th scope="col">項目</th><th scope="col">値</th><th scope="col">コード</th></tr></thead>
+<tbody id="parameters"></tbody>
+</table>
+</div>
+<details>
+<summary>復号データ（JSON）</summary>
+<pre id="decoded" class="payload"></pre>
+</details>
+</section>
 <details class="details">
 <summary>送信するチャット本文と出典</summary>
 <div id="payloads"></div>
@@ -110,12 +149,12 @@ ul{padding-left:20px}
 <p><a href="https://qzss.go.jp/technical/dod/dc-report/test-data-distribution.html">QZSS MT43 試験配信</a> ・ <a href="https://qzss.go.jp/technical/dod/dc-report/dcx-test-data-distribution.html">QZSS MT44 試験配信</a> ・ <a href="https://qzss.go.jp/en/technical/download/pdf/ps-is-qzss/is-qzss-dcx-004.pdf">DCX仕様書</a> ・ <a href="https://www.gsc-europa.eu/sites/default/files/sites/all/files/EWSS-CAMF_v1.1.pdf#page=31">CAMFの楕円補正</a></p>
 </details>
 <details class="details" id="original">
-<summary>衛星の配信記録と復号データ</summary>
+<summary>衛星の配信記録と元の電文</summary>
 <p id="raw-note"></p>
 <div id="repetitions"></div>
-<pre id="decoded" class="payload"></pre>
 <p><a href="https://github.com/nbtk/azarashi">復号ライブラリ azarashi 0.17.1</a></p>
 </details>
+</div>
 </main>
 <script src="qzss-trial-data.js"></script>
 <script>
@@ -231,35 +270,135 @@ function renderDevice(id, width, height, packets, report) {
   device.append(viewport);
 }
 
-const select = $("scenario");
+const reportList = $("reports");
+let activeReport = -1;
 const searchable = scenarios.map(report => [report.kind, report.time, report.title, report.group, ...report.blocks].join(" ").normalize("NFKC").toLowerCase());
 const snapshots = qzssArchive.runs.filter(run => run.files.length);
 const observations = snapshots.reduce((sum, run) => sum + run.frames, 0);
-$("coverage").textContent = snapshots.map(run => run.day.slice(5).replace("-", "/") + " " + run.kind + " " + run.distinct + "件").join(" ／ ") +
-  " ｜ 衛星別の配信記録 " + observations.toLocaleString("ja-JP") + "件 ｜ 第2回（12/17・12/24）は配信前";
+$("coverage").textContent = snapshots.map(run => run.kind + " " + run.distinct + "件").join(" ／ ") +
+  " ・ 配信記録 " + observations.toLocaleString("ja-JP") + "件";
 
 function filterReports() {
-  const previous = select.value;
   const kind = $("kind").value;
   const words = $("search").value.trim().normalize("NFKC").toLowerCase().split(/\s+/u);
-  const options = [];
-  for (const [index, report] of scenarios.entries()) {
-    if (kind && report.kind !== kind || !words.every(word => searchable[index].includes(word))) continue;
+  const matches = scenarios.map((report, index) => index).filter(index =>
+    (!kind || scenarios[index].kind === kind) && words.every(word => searchable[index].includes(word)));
+  if (!matches.includes(activeReport)) activeReport = matches[0] ?? -1;
+  $("result-count").textContent = matches.length + "件（復元表示を含む）";
+  $("no-results").hidden = matches.length > 0;
+  reportList.hidden = !matches.length;
+  $("report-content").hidden = !matches.length;
+  reportList.replaceChildren(...matches.map(index => {
+    const report = scenarios[index];
     const page = report.data.page;
-    const extra = page ? " " + page.number + "/" + page.total : report.group ? " ・ " + report.group : "";
     const region = report.blocks.find(block => block.startsWith("対象 "));
-    options.push(new Option(report.time + "  " + report.kind + "  " + report.title + extra + (region ? " ・ " + region.slice(3, 28) : ""), index));
+    const extra = [report.group, region?.slice(3)].filter(Boolean).join(" ・ ");
+    const item = element("li");
+    const button = element("button", "report-row");
+    button.type = "button";
+    button.dataset.index = index;
+    button.append(element("span", "", report.time + " ・ " + report.kind),
+      element("strong", "", report.title + (page ? " " + page.number + "/" + page.total : "")));
+    if (extra) button.append(element("span", "", extra));
+    item.append(button);
+    return item;
+  }));
+  selectReport(activeReport);
+  const active = reportList.querySelector('[aria-current="true"]');
+  if (active) {
+    const top = active.getBoundingClientRect().top - reportList.getBoundingClientRect().top;
+    if (top < 0 || top + active.offsetHeight > reportList.clientHeight)
+      reportList.scrollTop += top;
   }
-  select.replaceChildren(...options);
-  if (options.some(option => option.value === previous)) select.value = previous;
-  select.disabled = !options.length;
-  $("no-results").hidden = !!options.length;
-  $("previews").hidden = !options.length;
-  $("original").hidden = !options.length;
+}
+
+function selectReport(index) {
+  activeReport = index;
+  for (const button of reportList.querySelectorAll("button")) {
+    const active = Number(button.dataset.index) === index;
+    button.tabIndex = active ? 0 : -1;
+    button.setAttribute("aria-current", String(active));
+  }
   render().catch(showError);
 }
 
+const parameterNames = {
+  version:"電文バージョン", report_time:"発表時刻", report_classification:"通報区分", information_type:"情報形態",
+  message_type:"メッセージ種別", country:"国・地域", provider:"配信機関", severity:"重大度", duration:"継続時間",
+  hazard:"災害", type:"種別", category:"分類", definition:"定義", onset:"発生見込み", occurrence_time:"発生時刻",
+  instruction:"行動指示", library:"指示ライブラリ", library_version:"ライブラリ版", content:"文言",
+  target_regions:"対象地域", notifications:"防災上の留意事項", warning:"警報", warning_type:"予報種別",
+  warning_state:"発表状態", observations:"観測", forecasts:"予報", warnings:"地域別の警報",
+  region:"地域", intensity:"震度", height:"津波の高さ", arrival:"到達予想", elapsed_time:"発表からの経過時間",
+  depth:"震源の深さ", magnitude:"マグニチュード", epicenter:"震央地名", position:"震央座標",
+  intensity_lower:"予想震度の下限", intensity_upper:"予想震度の上限",
+  long_period_ground_motion_lower:"長周期地震動階級の下限", long_period_ground_motion_upper:"長周期地震動階級の上限",
+  volcano:"火山", activity_time:"火山活動時刻", activity_time_ambiguity:"活動時刻の曖昧さ",
+  main_ellipse:"主楕円", specific_settings:"追加設定", refined_ellipse:"補正後の主楕円",
+  evacuation:"追加の避難情報", direction:"避難方向", ellipse:"追加楕円", centre:"中心",
+  latitude:"緯度（°）", longitude:"経度（°）", latitude_deg:"緯度（°）", longitude_deg:"経度（°）",
+  semi_major_axis_km:"長半径（km）", semi_minor_axis_km:"短半径（km）", azimuth_deg:"方位（°、東基準）",
+  information_serial:"地震関連情報番号", page:"衛星電文ページ", number:"ページ番号", total:"総ページ数",
+  content_hex:"本文（16進）", complete:"全ページ受信", pages:"受信ページ"
+};
+
+function parameterRows(data, path = "") {
+  return Object.entries(data).flatMap(([key, value]) => {
+    const [field, number] = key.split(" ");
+    const name = (path ? path + " › " : "") + (parameterNames[field] || field) + (number ? " " + number : "");
+    if (Array.isArray(value) && value.every(item => item === null || typeof item !== "object"))
+      return [[name, value.join("、"), ""]];
+    if (Array.isArray(value))
+      return value.flatMap((item, index) => parameterRows({[key + " " + (index + 1)]:item}, path));
+    if (value == null || typeof value !== "object")
+      return [[name, value === true ? "はい" : value === false ? "いいえ" : String(value ?? "—"), ""]];
+    if ("status" in value) {
+      if (value.value && typeof value.value === "object") return parameterRows(value.value, name);
+      const label = value.labels?.ja || value.labels?.en;
+      const text = label ?? (value.value == null ? "—" : String(value.value) + (value.unit ? " " + value.unit : ""));
+      return [[name, text, value.code ?? ""]];
+    }
+    return parameterRows(value, name);
+  });
+}
+
+function sourceWording(report) {
+  const data = report.data;
+  if (data.complete) {
+    const bytesByPage = nankaiPages.get(report.time);
+    if (bytesByPage?.length === data.total) {
+      const hex = bytesByPage.map(page => page.content_hex).join("").replace(/(?:00|ff)+$/i, "");
+      const raw = Uint8Array.from(hex.match(/../g), byte => parseInt(byte, 16));
+      return [new TextDecoder().decode(raw).trimEnd()];
+    }
+  }
+  if (data.page) return report.blocks.slice(1);
+  const instruction = data.instruction?.content;
+  return [
+    ...(data.notifications ?? []).map(item => item.labels?.ja || item.labels?.en),
+    instruction?.status === "valid" && (instruction.labels?.ja || instruction.labels?.en),
+    data.evacuation?.direction?.labels?.ja || data.evacuation?.direction?.labels?.en
+  ].filter(Boolean);
+}
+
+const nankaiPages = new Map();
+for (const report of scenarios) {
+  const page = report.data.page;
+  if (!page) continue;
+  if (!nankaiPages.has(report.time)) nankaiPages.set(report.time, []);
+  nankaiPages.get(report.time)[page.number - 1] = page;
+}
+
 function renderOriginal(report) {
+  const words = sourceWording(report);
+  $("original-text").replaceChildren(...(words.length
+    ? words.map(text => element("blockquote", "original-text", text))
+    : [element("p", "", "この電文には独立した本文・指示文がありません。通報内容は下のパラメータで確認できます。")]));
+  $("parameters").replaceChildren(...parameterRows(report.data).map(values => {
+    const row = element("tr");
+    row.append(...values.map(value => element("td", "", value)));
+    return row;
+  }));
   $("raw-note").textContent = report.raw
     ? "アーカイブの各レコードを時刻順に表示。複数衛星の同じ時刻も含みます。" : "衛星電文のページを結合した表示です。個々の原本はページ別の通報で確認できます。";
   $("decoded").textContent = JSON.stringify(report.data, null, 2);
@@ -283,15 +422,8 @@ function renderOriginal(report) {
 let renderId = 0;
 async function render() {
   const requestId = ++renderId;
-  if (select.disabled) {
-    $("source").replaceChildren();
-    $("summary").replaceChildren();
-    $("reverse").disabled = true;
-    $("payloads").replaceChildren();
-    $("coordinates").replaceChildren();
-    return;
-  }
-  const report = scenarios[Number(select.value)];
+  if (activeReport < 0) return;
+  const report = scenarios[activeReport];
   const packets = await packetize(report);
   if (requestId !== renderId) return;
 
@@ -328,7 +460,23 @@ async function verify() {
 function showError(error) {
   $("summary").textContent = "表示できませんでした。 " + error.message;
 }
-select.addEventListener("change", () => render().catch(showError));
+reportList.addEventListener("click", event => {
+  const button = event.target.closest(".report-row");
+  if (button) selectReport(Number(button.dataset.index));
+});
+reportList.addEventListener("keydown", event => {
+  const item = event.target.closest("li");
+  if (!item) return;
+  const next = {
+    ArrowDown:item.nextElementSibling, ArrowUp:item.previousElementSibling,
+    Home:reportList.firstElementChild, End:reportList.lastElementChild
+  }[event.key];
+  if (!next) return;
+  event.preventDefault();
+  const button = next.querySelector("button");
+  selectReport(Number(button.dataset.index));
+  button.focus();
+});
 $("compact").addEventListener("change", () => render().catch(showError));
 $("reverse").addEventListener("change", () => render().catch(showError));
 $("kind").addEventListener("change", filterReports);
