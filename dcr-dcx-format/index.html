@@ -173,6 +173,7 @@ function heading(report) {
 }
 
 async function packetize(report) {
+  if (report.data.complete === false) return [];
   const header = heading(report);
   const blocks = report.blocks.slice();
   const all = [header, ...blocks].join("\n");
@@ -277,7 +278,7 @@ let activeReport = -1;
 const searchable = scenarios.map(report => [report.kind, report.time, report.title, report.group, ...report.blocks].join(" ").normalize("NFKC").toLowerCase());
 const snapshots = qzssArchive.runs.filter(run => run.files.length);
 const observations = snapshots.reduce((sum, run) => sum + run.frames, 0);
-$("coverage").textContent = snapshots.map(run => run.kind + " " + run.distinct + "件").join(" ／ ") +
+$("coverage").textContent = snapshots.map(run => run.kind + " " + run.distinct + "電文").join(" ／ ") +
   " ・ 配信記録 " + observations.toLocaleString("ja-JP") + "件";
 
 function filterReports() {
@@ -286,13 +287,12 @@ function filterReports() {
   const matches = scenarios.map((report, index) => index).filter(index =>
     (!kind || scenarios[index].kind === kind) && words.every(word => searchable[index].includes(word)));
   if (!matches.includes(activeReport)) activeReport = matches[0] ?? -1;
-  $("result-count").textContent = matches.length + "件（復元表示を含む）";
+  $("result-count").textContent = matches.length + "件の通報";
   $("no-results").hidden = matches.length > 0;
   reportList.hidden = !matches.length;
   $("report-content").hidden = !matches.length;
   reportList.replaceChildren(...matches.map(index => {
     const report = scenarios[index];
-    const page = report.data.page;
     const region = report.blocks.find(block => block.startsWith("対象 "));
     const extra = [report.group, region?.slice(3)].filter(Boolean).join(" ・ ");
     const item = element("li");
@@ -300,7 +300,7 @@ function filterReports() {
     button.type = "button";
     button.dataset.index = index;
     button.append(element("span", "", report.time + " ・ " + report.kind),
-      element("strong", "", report.title + (page ? " " + page.number + "/" + page.total : "")));
+      element("strong", "", report.title));
     if (extra) button.append(element("span", "", extra));
     item.append(button);
     return item;
@@ -367,7 +367,7 @@ function parameterRows(data, path = "") {
 function sourceWording(report) {
   const data = report.data;
   if (report.original) return [report.original];
-  if (data.page) return report.blocks.slice(1);
+  if (data.complete === false) return ["全ページが揃うまで本文を復元できません。"];
   const instruction = data.instruction?.content;
   return [
     ...(data.notifications ?? []).map(item => item.labels?.ja || item.labels?.en),
@@ -386,21 +386,26 @@ function renderOriginal(report) {
     row.append(...values.map(value => element("td", "", value)));
     return row;
   }));
-  $("raw-note").textContent = report.raw
-    ? "アーカイブの各レコードを時刻順に表示。複数衛星の同じ時刻も含みます。" : "衛星電文のページを結合した表示です。個々の原本はページ別の通報で確認できます。";
+  $("raw-note").textContent = report.satellitePages
+    ? "結合に使った衛星電文と元のページ番号を配信時刻順に表示しています。"
+    : "アーカイブの各レコードを時刻順に表示。複数衛星の同じ時刻も含みます。";
   $("decoded").textContent = JSON.stringify(report.data, null, 2);
   const list = $("repetitions");
   list.replaceChildren();
   if (!report.packets.length) return;
   const table = element("table");
   const head = table.createTHead().insertRow();
-  for (const label of ["配信時刻（JST）","衛星","元の電文（16進）"]) head.append(element("th","",label));
+  const headers = ["配信時刻（JST）", "衛星"];
+  if (report.satellitePages) headers.push("衛星ページ");
+  headers.push("元の電文（16進）");
+  for (const label of headers) head.append(element("th", "", label));
   const body = table.createTBody();
-  for (const [time, satellite, raw] of report.packets) {
+  for (const [time, satellite, raw, page] of report.packets) {
     const row = body.insertRow();
     row.insertCell().textContent = time;
     const file = satellite + "_" + report.day.replaceAll("-","") + ".l1s";
     row.insertCell().append(link(archive + file, satellite));
+    if (report.satellitePages) row.insertCell().textContent = page + "/" + report.data.total;
     row.insertCell().textContent = raw;
   }
   list.append(table);
@@ -415,13 +420,14 @@ async function render() {
   if (requestId !== renderId) return;
 
   const order = $("reverse");
-  order.disabled = packets.length === 1;
+  order.disabled = packets.length < 2;
   const shown = order.checked && !order.disabled ? packets.slice().reverse() : packets;
   $("source").replaceChildren(link(report.url,"公式試験資料"), " ・ ", report.archive
     ? "MT44の先頭は配信記録時刻（発表時刻欄なし）" : "MT43の先頭は原報の発表時刻をJSTに変換");
   $("summary").replaceChildren(element("strong","",heading(report)),
-    element("span","","Mesh " + packets.length + "通 ・ " + packets.map(bytes).join(" / ") + " バイト（各通最大200）"),
-    element("span","",report.raw ? "衛星別の配信記録 " + report.rx + "件" : "衛星電文の復元表示"));
+    element("span","",packets.length ? "Mesh " + packets.length + "通 ・ " + packets.map(bytes).join(" / ") + " バイト（各通最大200）"
+      : "全ページが揃うまでMesh送信を保留"),
+    element("span","",report.satellitePages ? "衛星ページ " + report.group : "衛星別の配信記録 " + report.rx + "件"));
   renderDevice("phone",390,420,shown,report);
   renderDevice("deck",320,240,shown,report);
   renderDevice("pager",480,222,shown,report);
@@ -437,13 +443,15 @@ async function render() {
 async function verify() {
   for (const report of scenarios) {
     const packets = await packetize(report);
+    if (report.data.complete === false && packets.length) throw new Error("Incomplete satellite report was split");
     if (packets.some(packet => bytes(packet) > limit || !packet.startsWith(heading(report)))) throw new Error("Invalid packet");
     const body = packets.flatMap(packet => packet.split("\n").slice(1).filter(line => !/^\[[0-9A-F]{4} \d+\/\d+\]$/.test(line)));
     if (body.join("") !== report.blocks.join("")) throw new Error("Packet content changed");
   }
   for (const run of snapshots) {
-    const decoded = scenarios.filter(report => report.kind === run.kind && report.raw);
-    if (decoded.length !== run.distinct) throw new Error("Archive report count mismatch");
+    const decoded = scenarios.filter(report => report.kind === run.kind);
+    const frameCount = decoded.reduce((count, report) => count + (report.satellitePages ?? 1), 0);
+    if (frameCount !== run.distinct) throw new Error("Archive report count mismatch");
   }
   if (scenarios.reduce((count, report) => count + report.packets.length, 0) !== observations) throw new Error("Archive frame count mismatch");
   document.documentElement.dataset.verified = "true";

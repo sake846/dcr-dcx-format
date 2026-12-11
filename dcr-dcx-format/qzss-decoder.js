@@ -299,7 +299,6 @@ function formatQzss(decoded, received) {
   }
   if (data.page) {
     title+="（"+label(data.information_serial)+"）";
-    blocks.push("衛星電文 "+data.page.number+"/"+data.page.total+" ページ");
   }
   return {time,title,blocks,areas};
 }
@@ -309,40 +308,36 @@ function l1sText(hex) {
 }
 
 function assembleNankai(reports) {
-  const groups=new Map();
+  const groups = new Map();
   for (const report of reports) {
-    if (!report.data.page) continue;
-    const series=report.time+":"+report.data.information_serial.code;
-    if (!groups.has(series)) groups.set(series,[]);
-    groups.get(series).push(report);
+    const data = report.data;
+    const key = data.page ? [
+      "nankai", data.report_time.value, data.report_classification.code,
+      data.information_type.code, data.information_serial.code
+    ].join(":") : report.key;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(report);
   }
-  const restored=[];
-  for (const entries of groups.values()) {
-    entries.sort((a,b)=>a.data.page.number-b.data.page.number);
-    const first=entries[0];
-    const total=first.data.page.total;
-    const pages=entries.map(report=>report.data.page.number);
-    const complete=pages.length===total && entries.every((report,index)=>report.data.page.number===index+1 && report.data.page.total===total);
-    const combined=complete ? entries.map(report=>report.data.page.content_hex).join("").replace(/(?:00|ff)+$/iu,"") : "";
-    const textDecoder=new TextDecoder("utf-8",{fatal:true});
-    const bytes=l1sText(combined);
-    const original=complete ? textDecoder.decode(bytes).trimEnd() : "";
-    if (complete) {
-      // Some code points cross the 18-byte page boundary. Show them where they start.
-      for (const [index,report] of entries.entries()) {
-        let start=index*18, end=Math.min(start+18,bytes.length);
-        while (start<end && (bytes[start]&0xc0)===0x80) start++;
-        while (end<bytes.length && (bytes[end]&0xc0)===0x80) end++;
-        const snippet=textDecoder.decode(bytes.slice(start,end)).trim();
-        if (snippet) report.blocks.push(snippet);
-      }
-    }
-    const blocks=complete ? original.split(/(?<=。)|\r?\n/u).map(text=>text.trim()).filter(Boolean)
-      : ["受信 "+pages.join("・")+"（全"+total+"ページ）"];
-    restored.push({...first,title:first.title+" 全文",group:"復元表示",key:first.key+":combined",original,
-      blocks,raw:"",packets:[],rx:entries.reduce((sum,report)=>sum+report.rx,0),data:{complete,pages,total}});
-  }
-  return restored;
+  return Array.from(groups.values(), entries => {
+    const first = entries[0];
+    if (!first.data.page) return first;
+
+    const {page, ...common} = first.data;
+    const byPage = entries.slice().sort((a, b) => a.data.page.number - b.data.page.number);
+    const pages = [...new Set(byPage.map(report => report.data.page.number))];
+    const complete = byPage.length === page.total && byPage.every((report, index) =>
+      report.data.page.number === index + 1 && report.data.page.total === page.total);
+    // Join the bytes before UTF-8 decoding because page boundaries can split a code point.
+    const hex = complete ? byPage.map(report => report.data.page.content_hex).join("").replace(/(?:00|ff)+$/iu, "") : "";
+    const original = new TextDecoder("utf-8", {fatal:true}).decode(l1sText(hex)).trimEnd();
+    const blocks = original.split(/(?<=。)|\r?\n/u).map(text => text.trim()).filter(Boolean);
+    const packets = entries.flatMap(report => report.packets.map(packet => [...packet, report.data.page.number]))
+      .sort((a, b) => a[0].localeCompare(b[0]) || a[1].localeCompare(b[1]));
+    return {...first, title:first.title + (complete ? " 全文" : " 受信未完了"),
+      group:pages.length + "/" + page.total + "衛星ページ", key:first.key + ":combined", original, blocks,
+      raw:"", packets, rx:packets.length, satellitePages:entries.length,
+      data:{...common,complete,pages,total:page.total}};
+  });
 }
 
 function archiveReports(archive) {
@@ -367,6 +362,5 @@ function archiveReports(archive) {
       report.rx++;
     }
   }
-  const unique=Array.from(reports.values());
-  return unique.concat(assembleNankai(unique));
+  return assembleNankai(reports.values());
 }
