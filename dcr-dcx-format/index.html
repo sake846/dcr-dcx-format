@@ -56,6 +56,15 @@ a{color:var(--teal);text-underline-offset:.18em}
 .viewport{overflow-x:auto;padding-bottom:2px}
 .screen{width:var(--width);height:var(--height);background:#f1f5f2;border-radius:8px;overflow:hidden;position:relative;display:flex;flex-direction:column}
 .phone{width:min(100%,390px);margin:auto}
+.inkhud{width:240px;height:320px;background:#fcfcf9;color:#141414;border-radius:3px;font:11px/10px Arial,sans-serif}
+.inkhud-title{padding:2px 2px 0;min-height:14px;border-top:1px dotted currentColor;border-bottom:1px dotted currentColor;font-weight:bold}
+.inkhud .inkhud-thread{height:auto;gap:5px;padding:2px 2px 0}
+.inkhud-thread .packet:first-child{margin-top:auto}
+.inkhud-thread .packet{position:relative;min-width:0}
+.inkhud-thread .packet::before{content:"";position:absolute;top:0;bottom:0;left:-2px;border-left:1px solid currentColor}
+.inkhud-meta{display:table;margin-bottom:2px;border-bottom:1px dotted currentColor;font-weight:bold}
+.inkhud-message{white-space:pre-wrap;overflow-wrap:anywhere}
+.device-note{color:var(--muted);font-size:.82rem;margin:8px 2px 0}
 .screen-title{flex:none;height:var(--top);background:#22564a;color:#fff;padding:3px 9px;font-size:13px;font-weight:700;display:flex;align-items:center}
 .phone .screen-title{padding:0 14px;font-size:16px}
 .screen-body{display:flex;flex:1;min-height:0}
@@ -112,9 +121,15 @@ ul{padding-left:20px}
 </div>
 <div id="summary" aria-live="polite"></div>
 <div class="previews" id="previews">
+<div class="hardware">
 <section class="device" id="phone">
 <header><h2>スマートフォン</h2><span>390 px想定</span></header>
 </section>
+<section class="device" id="deck-pro">
+<header><h2>T-Deck Pro</h2><span>InkHUD ・ 240 × 320 px ・ 本文236 px</span></header>
+<p class="device-note">標準フォントでは日本語などの未対応文字が代替記号で表示されます。</p>
+</section>
+</div>
 <div class="hardware">
 <section class="device" id="deck">
 <header><h2>T-Deck Plus</h2><span>320 × 240 px ・ 本文最大209 px</span></header>
@@ -130,6 +145,7 @@ ul{padding-left:20px}
 <div id="coordinates"></div>
 <p id="source"></p>
 <p>MUIの幅は、隣のmeshtastic-device-ui（398c674、ファームウェアが参照するccb9aacでも同じ幅の計算）を参照。チャットパネルは画面幅の88%、チャット領域は左右6 pxずつ余白、吹き出しはその80%が上限。受信吹き出しの枠と内余白を除くと209 pxと322 px。ブラウザの日本語フォントで近似しています。</p>
+<p>T-Deck Proは<a href="https://meshtastic.org/docs/configuration/device-uis/inkhud/">InkHUD</a>のチャンネル表示例です。ファームウェアの1タイル構成と左右2 pxの本文余白を反映し、フォントと折り返しはブラウザで近似しています。</p>
 <p><a href="https://qzss.go.jp/technical/dod/dc-report/test-data-distribution.html">QZSS MT43 試験配信</a> ・ <a href="https://qzss.go.jp/technical/dod/dc-report/dcx-test-data-distribution.html">QZSS MT44 試験配信</a> ・ <a href="https://qzss.go.jp/en/technical/download/pdf/ps-is-qzss/is-qzss-dcx-004.pdf">DCX仕様書</a> ・ <a href="https://www.gsc-europa.eu/sites/default/files/sites/all/files/EWSS-CAMF_v1.1.pdf#page=31">CAMFの楕円補正</a></p>
 </details>
 <details class="details" id="source-info" open>
@@ -299,6 +315,30 @@ function renderDevice(id, width, height, packets, report) {
   device.append(viewport);
 }
 
+function renderDeckPro(packets, report) {
+  const device = $("deck-pro");
+  const viewport = element("div", "viewport");
+  const screen = element("div", "screen inkhud");
+  screen.append(element("div", "inkhud-title", "Channel 0: QZSS"));
+  const body = element("div", "screen-body");
+  const thread = element("div", "thread inkhud-thread");
+  thread.tabIndex = 0;
+  thread.setAttribute("aria-label", "T-Deck Proのチャット");
+  const sender = previewNode.shortName + " - " + report.received.slice(6, 11);
+  for (const packet of packets) {
+    const entry = element("div", "packet");
+    // The default InkHUD font maps unsupported characters to a substitute glyph.
+    const display = packet.replace(/[^\x00-\x7F€‘’“”•–—ΆΈΉΊΌΎΏΑ-ΡΣ-Ωά-ώ]/gu, "�");
+    entry.append(element("div", "inkhud-meta", sender), element("div", "inkhud-message", display));
+    thread.append(entry);
+  }
+  body.append(thread);
+  screen.append(body);
+  viewport.append(screen);
+  device.querySelector(".viewport")?.remove();
+  device.insertBefore(viewport, device.querySelector(".device-note"));
+}
+
 const reportList = $("reports");
 let activeReport = -1;
 const searchable = scenarios.map(report => [report.kind, report.time, report.title, report.group, ...report.blocks].join(" ").normalize("NFKC").toLowerCase());
@@ -455,6 +495,7 @@ async function render() {
       : "全ページが揃うまでMesh送信を保留"),
     element("span","",report.satellitePages ? "衛星ページ " + report.group : "衛星別の配信記録 " + report.rx + "件"));
   renderDevice("phone",390,420,shown,report);
+  renderDeckPro(shown,report);
   renderDevice("deck",320,240,shown,report);
   renderDevice("pager",480,222,shown,report);
   $("payloads").replaceChildren(...packets.map(text => element("pre","payload",text)));
