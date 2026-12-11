@@ -137,6 +137,9 @@ ul{padding-left:20px}
 <section class="device" id="pager">
 <header><h2>T-Lora Pager</h2><span>480 × 222 px ・ 本文最大322 px</span></header>
 </section>
+<section class="device" id="watch-ultra">
+<header><h2>T-Watch Ultra</h2><span>MUI ・ 410 × 502 px ・ 本文最大272 px</span></header>
+</section>
 </div>
 </div>
 <details class="details">
@@ -144,7 +147,7 @@ ul{padding-left:20px}
 <div id="payloads"></div>
 <div id="coordinates"></div>
 <p id="source"></p>
-<p>MUIの幅は、隣のmeshtastic-device-ui（398c674、ファームウェアが参照するccb9aacでも同じ幅の計算）を参照。チャットパネルは画面幅の88%、チャット領域は左右6 pxずつ余白、吹き出しはその80%が上限。受信吹き出しの枠と内余白を除くと209 pxと322 px。ブラウザの日本語フォントで近似しています。</p>
+<p>MUIの幅は、隣のmeshtastic-device-ui（398c674、ファームウェアが参照するccb9aacでも同じ幅の計算）を参照。チャットパネルは画面幅の88%、チャット領域は左右6 pxずつ余白、吹き出しはその80%が上限。受信吹き出しの枠と内余白を除くと、T-Deck Plusは209 px、T-Lora Pagerは322 px、T-Watch Ultraは272 pxです。ブラウザの日本語フォントで近似しています。</p>
 <p>T-Deck Proは<a href="https://meshtastic.org/docs/configuration/device-uis/inkhud/">InkHUD</a>のチャンネル表示例です。1タイル構成と左右2 pxの本文余白を反映しています。日本語フォントを導入した想定で、字形と折り返しはブラウザで近似しています。</p>
 <p><a href="https://qzss.go.jp/technical/dod/dc-report/test-data-distribution.html">QZSS MT43 試験配信</a> ・ <a href="https://qzss.go.jp/technical/dod/dc-report/dcx-test-data-distribution.html">QZSS MT44 試験配信</a> ・ <a href="https://qzss.go.jp/en/technical/download/pdf/ps-is-qzss/is-qzss-dcx-004.pdf">DCX仕様書</a> ・ <a href="https://www.gsc-europa.eu/sites/default/files/sites/all/files/EWSS-CAMF_v1.1.pdf#page=31">CAMFの楕円補正</a></p>
 </details>
@@ -496,6 +499,7 @@ async function render() {
   renderDeckPro(shown,report);
   renderDevice("deck",320,240,shown,report);
   renderDevice("pager",480,222,shown,report);
+  renderDevice("watch-ultra",410,502,shown,report);
   $("payloads").replaceChildren(...packets.map(text => element("pre","payload",text)));
   renderOriginal(report);
   $("coordinates").replaceChildren();
