@@ -63,7 +63,7 @@ a{color:var(--teal);text-underline-offset:.18em}
 .inkhud-thread .packet{position:relative;min-width:0}
 .inkhud-thread .packet::before{content:"";position:absolute;top:0;bottom:0;left:-2px;border-left:1px solid currentColor}
 .inkhud-meta{display:table;margin-bottom:2px;border-bottom:1px dotted currentColor;font-weight:bold}
-.inkhud-message{white-space:pre-wrap;overflow-wrap:anywhere}
+.inkhud-message{font:11px/15px "Yu Gothic UI",Meiryo,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere;line-break:strict}
 .device-note{color:var(--muted);font-size:.82rem;margin:8px 2px 0}
 .screen-title{flex:none;height:var(--top);background:#22564a;color:#fff;padding:3px 9px;font-size:13px;font-weight:700;display:flex;align-items:center}
 .phone .screen-title{padding:0 14px;font-size:16px}
@@ -127,7 +127,7 @@ ul{padding-left:20px}
 </section>
 <section class="device" id="deck-pro">
 <header><h2>T-Deck Pro</h2><span>InkHUD ・ 240 × 320 px ・ 本文236 px</span></header>
-<p class="device-note">標準フォントでは日本語などの未対応文字が代替記号で表示されます。</p>
+<p class="device-note">日本語フォント導入時の表示例です。</p>
 </section>
 </div>
 <div class="hardware">
@@ -145,7 +145,7 @@ ul{padding-left:20px}
 <div id="coordinates"></div>
 <p id="source"></p>
 <p>MUIの幅は、隣のmeshtastic-device-ui（398c674、ファームウェアが参照するccb9aacでも同じ幅の計算）を参照。チャットパネルは画面幅の88%、チャット領域は左右6 pxずつ余白、吹き出しはその80%が上限。受信吹き出しの枠と内余白を除くと209 pxと322 px。ブラウザの日本語フォントで近似しています。</p>
-<p>T-Deck Proは<a href="https://meshtastic.org/docs/configuration/device-uis/inkhud/">InkHUD</a>のチャンネル表示例です。ファームウェアの1タイル構成と左右2 pxの本文余白を反映し、フォントと折り返しはブラウザで近似しています。</p>
+<p>T-Deck Proは<a href="https://meshtastic.org/docs/configuration/device-uis/inkhud/">InkHUD</a>のチャンネル表示例です。1タイル構成と左右2 pxの本文余白を反映しています。日本語フォントを導入した想定で、字形と折り返しはブラウザで近似しています。</p>
 <p><a href="https://qzss.go.jp/technical/dod/dc-report/test-data-distribution.html">QZSS MT43 試験配信</a> ・ <a href="https://qzss.go.jp/technical/dod/dc-report/dcx-test-data-distribution.html">QZSS MT44 試験配信</a> ・ <a href="https://qzss.go.jp/en/technical/download/pdf/ps-is-qzss/is-qzss-dcx-004.pdf">DCX仕様書</a> ・ <a href="https://www.gsc-europa.eu/sites/default/files/sites/all/files/EWSS-CAMF_v1.1.pdf#page=31">CAMFの楕円補正</a></p>
 </details>
 <details class="details" id="source-info" open>
@@ -327,9 +327,7 @@ function renderDeckPro(packets, report) {
   const sender = previewNode.shortName + " - " + report.received.slice(6, 11);
   for (const packet of packets) {
     const entry = element("div", "packet");
-    // The default InkHUD font maps unsupported characters to a substitute glyph.
-    const display = packet.replace(/[^\x00-\x7F€‘’“”•–—ΆΈΉΊΌΎΏΑ-ΡΣ-Ωά-ώ]/gu, "�");
-    entry.append(element("div", "inkhud-meta", sender), element("div", "inkhud-message", display));
+    entry.append(element("div", "inkhud-meta", sender), element("div", "inkhud-message", packet));
     thread.append(entry);
   }
   body.append(thread);

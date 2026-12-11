@@ -2,7 +2,7 @@
 
 [ブラウザでプレビューを開く](https://sake846.github.io/dcr-dcx-format/dcr-dcx-format/)
 
-2026年12月のQZSS試験通報を、スマートフォン、T-Deck Plus、T-Deck Pro（InkHUD）、T-Lora Pagerで比較できます。
+2026年12月のQZSS試験通報を、スマートフォン、T-Deck Plus、T-Deck Pro（InkHUD、日本語フォント導入想定）、T-Lora Pagerで比較できます。
 
 [Meshtasticの表示・転送ルール](qzss-meshtastic-rules.md)
 
