@@ -127,6 +127,7 @@ ul{padding-left:20px}
 <section class="details" aria-labelledby="original-heading">
 <h2 id="original-heading">元の通報</h2>
 <p id="source"></p>
+<p>端末画面のノード名と受信時刻は表示例です。受信時刻にはアーカイブの記録時刻を使っています。</p>
 <h3>原文・指示文</h3>
 <div id="original-text"></div>
 <h3>通報パラメータ</h3>
@@ -174,37 +175,53 @@ function heading(report) {
 }
 
 const bodySeparator = "\n\n";
+const previewNode = {name:"QZSS受信局", shortName:"QZSS"};
+
+function fragmentPrefix(header, marker, first) {
+  if (!first) return marker + "\n";
+  const [status, title] = header.split("\n");
+  return [status, marker, title].join("\n") + bodySeparator;
+}
 
 async function packetize(report) {
   if (report.data.complete === false) return [];
   const header = heading(report);
   const blocks = report.blocks;
-  const prefix = header + bodySeparator;
-  const all = blocks.length ? prefix + blocks.join("\n") : header;
+  const all = blocks.length ? header + bodySeparator + blocks.join("\n") : header;
   if (bytes(all) <= limit) return [all];
   const identity = [report.archive ? null : report.time, report.archive, report.title, blocks];
   const hash = await crypto.subtle.digest("SHA-256", encoder.encode(JSON.stringify(identity)));
   const id = Array.from(new Uint8Array(hash).slice(0, 2), part => part.toString(16).padStart(2,"0")).join("").toUpperCase();
   let digits = 1;
-  let packets;
+  let bodies;
   do {
-    const markerReserve = bytes("\n[" + id + " " + "9".repeat(digits) + "/" + "9".repeat(digits) + "]");
-    const room = limit - bytes(prefix) - markerReserve;
-    if (room < 4) throw new Error("見出しが長すぎます");
-    packets = [];
+    const maxNumber = "9".repeat(digits);
+    const marker = "(" + id + " 1/" + maxNumber + ")";
+    const continuationMarker = "(" + id + " " + maxNumber + "/" + maxNumber + ")";
+    const firstRoom = limit - bytes(fragmentPrefix(header, marker, true));
+    const continuationRoom = limit - bytes(fragmentPrefix(header, continuationMarker, false));
+    if (firstRoom < 4 || continuationRoom < 4) throw new Error("見出しが長すぎます");
+
+    bodies = [];
     let body = "";
-    for (const block of blocks.flatMap(block => splitLongBlock(block, room))) {
+    for (const block of blocks.flatMap(block => splitLongBlock(block, continuationRoom))) {
+      const room = bodies.length ? continuationRoom : firstRoom;
       const next = body ? body + "\n" + block : block;
-      if (bytes(next) > room) {
-        packets.push(prefix + body);
+      if (bytes(next) <= room) {
+        body = next;
+      } else if (body) {
+        bodies.push(body);
         body = block;
       } else {
-        body = next;
+        const [first, ...rest] = splitLongBlock(block, room);
+        bodies.push(first);
+        body = rest.join("");
       }
     }
-    packets.push(prefix + body);
-  } while (String(packets.length).length > digits++);
-  return packets.map((packet, index) => packet + "\n[" + id + " " + (index + 1) + "/" + packets.length + "]");
+    bodies.push(body);
+  } while (String(bodies.length).length > digits++);
+  return bodies.map((body, index) =>
+    fragmentPrefix(header, "(" + id + " " + (index + 1) + "/" + bodies.length + ")", index === 0) + body);
 }
 
 function splitLongBlock(block, room) {
@@ -264,16 +281,15 @@ function renderDevice(id, width, height, packets, report) {
   thread.tabIndex = 0;
   thread.setAttribute("aria-label", device.querySelector("h2").textContent + "のチャット");
   const compact = !phone && $("compact").checked;
-  const receiveTime = report.archive ? "" : report.received.slice(6, 11);
+  const receiveTime = report.received.slice(6, 11);
   for (const packet of packets) {
     const entry = element("div","packet");
-    if (phone) entry.append(element("div","meta",receiveTime ? "QZSS ・ " + receiveTime : "QZSS"));
-    const bodyStart = packet.indexOf(bodySeparator);
-    const offset = bodyStart + bodySeparator.length;
-    const chatText = compact && bodyStart >= 0
+    if (phone) entry.append(element("div","meta",previewNode.name + " ・ " + receiveTime));
+    const headerEnd = packet.startsWith("(") ? packet.indexOf("\n") : packet.indexOf(bodySeparator);
+    const offset = headerEnd + (packet.startsWith("(") ? 1 : bodySeparator.length);
+    const chatText = compact && headerEnd >= 0
       ? packet.slice(0, offset) + packet.slice(offset).replaceAll("\n", " ") : packet;
-    const sender = receiveTime ? "QZSS " + receiveTime : "QZSS";
-    const bubbleText = (phone ? "" : sender + "\n") + chatText;
+    const bubbleText = (phone ? "" : previewNode.shortName + " " + receiveTime + "\n") + chatText;
     entry.append(element("div","bubble",bubbleText));
     thread.append(entry);
   }
@@ -455,9 +471,16 @@ async function verify() {
   for (const report of scenarios) {
     const packets = await packetize(report);
     if (report.data.complete === false && packets.length) throw new Error("Incomplete satellite report was split");
-    const header = heading(report) + (report.blocks.length ? bodySeparator : "");
-    if (packets.some(packet => bytes(packet) > limit || !packet.startsWith(header))) throw new Error("Invalid packet");
-    const body = packets.flatMap(packet => packet.slice(heading(report).length + bodySeparator.length).split("\n").filter(line => !/^\[[0-9A-F]{4} \d+\/\d+\]$/.test(line)));
+    const header = heading(report);
+    const split = packets.length > 1;
+    const id = split ? /^\(([0-9A-F]{4}) 1\/\d+\)$/.exec(packets[0].split("\n")[1])?.[1] : null;
+    if (split && !id) throw new Error("Missing fragment ID");
+    const body = packets.map((packet, index) => {
+      const prefix = split ? fragmentPrefix(header, "(" + id + " " + (index + 1) + "/" + packets.length + ")", index === 0)
+        : header + (report.blocks.length ? bodySeparator : "");
+      if (bytes(packet) > limit || !packet.startsWith(prefix)) throw new Error("Invalid packet");
+      return packet.slice(prefix.length).replaceAll("\n", "");
+    });
     if (body.join("") !== report.blocks.join("")) throw new Error("Packet content changed");
   }
   for (const run of snapshots) {
