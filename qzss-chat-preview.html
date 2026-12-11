@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QZSS 災危通報チャットプレビュー</title>
+<style>
+:root{color-scheme:light;--ink:#142c29;--muted:#506964;--line:#cfddd7;--teal:#096450;--paper:#f3f7f4;font-family:system-ui,"Yu Gothic UI",Meiryo,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink)}
+header.hero{background:#123d36;color:white;padding:30px max(18px,calc((100vw - 1240px)/2));border-bottom:4px solid #79d6b2}
+.hero p{margin:0;color:#c9e7dc}
+h1{font-size:clamp(1.55rem,3.3vw,2.6rem);margin:8px 0;font-weight:760;letter-spacing:.02em}
+h2{margin:0;font-size:1.15rem}
+main{max-width:1276px;padding:20px 18px 42px;margin:auto}
+.control,.details{background:white;border:1px solid var(--line);border-radius:12px;padding:16px 20px}
+.controls{display:flex;flex-wrap:wrap;align-items:end;gap:15px 24px}
+.control label:first-child{flex:1 1 20rem}
+label{display:block;font-weight:650}
+select{display:block;width:100%;font:inherit;color:inherit;margin-top:6px;padding:8px 12px;border:1px solid #93aaa2;border-radius:6px;background:white}
+input{accent-color:var(--teal)}
+.toggle{padding:9px 0}
+#source,.coverage{margin:12px 0 0;color:var(--muted)}
+.coverage{margin:0 0 12px}
+.filters{display:flex;align-items:end;flex-wrap:wrap;gap:12px;margin-bottom:10px}
+.filters label:nth-child(2){flex:1}
+input[type=search]{display:block;width:100%;font:inherit;margin-top:6px;padding:8px 12px;border:1px solid #93aaa2;border-radius:6px;background:white}
+[hidden]{display:none!important}
+#repetitions{overflow:auto;max-height:24rem;margin-top:12px}
+table{border-collapse:collapse;width:100%;font-size:.88rem}
+td,th{padding:6px 8px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+th{position:sticky;top:0;background:var(--paper)}
+td:last-child{font-family:monospace}
+a{color:var(--teal);text-underline-offset:.18em}
+#summary{margin:16px 0 12px;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}
+#summary strong{font-size:1.15rem}
+#summary span{color:var(--muted);font-size:.9rem}
+.previews{display:grid;grid-template-columns:1fr 1.65fr;gap:16px;align-items:start}
+.hardware{display:grid;gap:12px;min-width:0}
+.device{min-width:0;border:1px solid var(--line);border-radius:12px;background:#fff;padding:12px}
+.device header{padding:0 2px 9px;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:3px 14px}
+.device h2{font-size:1rem}
+.device header span{color:var(--muted);font-size:.82rem}
+.viewport{overflow-x:auto;padding-bottom:2px}
+.screen{width:var(--width);height:var(--height);background:#f1f5f2;border-radius:8px;overflow:hidden;position:relative;display:flex;flex-direction:column}
+.phone{width:min(100%,390px);margin:auto}
+.screen-title{flex:none;height:var(--top);background:#22564a;color:#fff;padding:3px 9px;font-size:13px;font-weight:700;display:flex;align-items:center}
+.phone .screen-title{padding:0 14px;font-size:16px}
+.screen-body{display:flex;flex:1;min-height:0}
+.rail{width:var(--rail);background:#e0ebe5;flex:none;display:grid;justify-content:center;align-content:start;padding-top:14px}
+.rail span{display:block;width:14px;height:10px;border:1px solid #49766a;border-radius:3px}
+.thread{flex:1;min-width:0;overflow:auto;scrollbar-width:none;padding:0 6px;display:flex;flex-direction:column;gap:6px;height:var(--chat);outline-offset:-2px}
+.phone .thread{height:auto;padding:12px;gap:10px}
+.packet{flex:none;min-width:0}
+.phone .packet{padding-right:10%}
+.meta{padding:0 2px 4px;color:var(--muted);font-size:.74rem}
+.bubble{border-radius:8px;border:1px solid #8b9e97;padding:2px;width:fit-content;max-width:var(--bubble);background:#fff;color:#294337;white-space:pre-wrap;overflow-wrap:anywhere;line-break:strict;font:14px/16px "Yu Gothic UI",Meiryo,sans-serif}
+.phone .bubble{padding:10px 12px;max-width:100%;font:15px/1.5 system-ui,"Yu Gothic UI",Meiryo,sans-serif;border-color:#d2e1da}
+.compose{position:absolute;bottom:5px;right:6px;left:calc(var(--rail) + 6px);padding:2px 7px;border:1px solid #adbfba;border-radius:5px;color:#506964;background:#f9fcfa;font-size:.75rem}
+.phone .compose{right:12px;left:12px;bottom:10px;padding:8px 12px;font-size:.85rem;border-radius:16px}
+.details{margin-top:16px}
+.details summary{cursor:pointer;font-weight:700}
+.payload{white-space:pre-wrap;overflow-wrap:anywhere;background:#f1f7f3;padding:10px;border-radius:6px;font:14px/1.6 monospace}
+.details p{margin:12px 0 0;color:var(--muted)}
+ul{padding-left:20px}
+:focus-visible{outline:2px solid #087e63;outline-offset:2px}
+@media(max-width:800px){.previews{grid-template-columns:1fr}.phone{margin:0}.control,.details{padding:14px}}
+</style>
+</head>
+<body>
+<header class="hero">
+<p>QZSS L1S ・ 2026年12月の公式試験配信</p>
+<h1>災危通報チャットプレビュー</h1>
+<p>12月第1回の試験電文を、スマートフォンとMUI端末で比較できます。</p>
+</header>
+<main>
+<section class="control" aria-label="表示設定">
+<p id="coverage" class="coverage"></p>
+<div class="filters">
+<label for="kind">通報種別<select id="kind"><option value="">すべて</option><option>MT43</option><option>MT44</option></select></label>
+<label for="search">検索<input id="search" type="search" placeholder="例：津波、函館、14:30"></label>
+</div>
+<div class="controls">
+<label for="scenario">試験通報<select id="scenario"></select></label>
+<label class="toggle"><input id="compact" type="checkbox"> MUIの本文の改行を省く</label>
+<label class="toggle"><input id="reverse" type="checkbox" disabled> 分割片を逆順に表示</label>
+</div>
+<p id="source"></p>
+<p id="no-results" hidden>該当する試験通報がありません。</p>
+</section>
+<div id="summary" aria-live="polite"></div>
+<div class="previews" id="previews">
+<section class="device" id="phone">
+<header><h2>スマートフォン</h2><span>390 px想定</span></header>
+</section>
+<div class="hardware">
+<section class="device" id="deck">
+<header><h2>T-Deck Plus</h2><span>320 × 240 px ・ 本文最大209 px</span></header>
+</section>
+<section class="device" id="pager">
+<header><h2>T-Lora Pager</h2><span>480 × 222 px ・ 本文最大322 px</span></header>
+</section>
+</div>
+</div>
+<details class="details">
+<summary>送信するチャット本文と出典</summary>
+<div id="payloads"></div>
+<div id="coordinates"></div>
+<p>MUIの幅は、隣のmeshtastic-device-ui（398c674、ファームウェアが参照するccb9aacでも同じ幅の計算）を参照。チャットパネルは画面幅の88%、チャット領域は左右6 pxずつ余白、吹き出しはその80%が上限。受信吹き出しの枠と内余白を除くと209 pxと322 px。ブラウザの日本語フォントで近似しています。</p>
+<p><a href="https://qzss.go.jp/technical/dod/dc-report/test-data-distribution.html">QZSS MT43 試験配信</a> ・ <a href="https://qzss.go.jp/technical/dod/dc-report/dcx-test-data-distribution.html">QZSS MT44 試験配信</a> ・ <a href="https://qzss.go.jp/en/technical/download/pdf/ps-is-qzss/is-qzss-dcx-004.pdf">DCX仕様書</a> ・ <a href="https://www.gsc-europa.eu/sites/default/files/sites/all/files/EWSS-CAMF_v1.1.pdf#page=31">CAMFの楕円補正</a></p>
+</details>
+<details class="details" id="original">
+<summary>衛星の配信記録と復号データ</summary>
+<p id="raw-note"></p>
+<div id="repetitions"></div>
+<pre id="decoded" class="payload"></pre>
+<p><a href="https://github.com/nbtk/azarashi">復号ライブラリ azarashi 0.17.1</a></p>
+</details>
+</main>
+<script src="qzss-trial-data.js"></script>
+<script>
+"use strict";
+const scenarios = qzssArchive.reports;
+const archive = "https://sys.qzss.go.jp/dod/api/get/l1s?id=";
+const encoder = new TextEncoder();
+const bytes = text => encoder.encode(text).length;
+const limit = 200;
+const $ = id => document.getElementById(id);
+
+function heading(report) {
+  return report.time + " [" + (report.archive ? "試験" : "訓練") + "] " + report.title;
+}
+
+async function packetize(report) {
+  const header = heading(report);
+  const blocks = report.blocks.slice();
+  const all = [header, ...blocks].join("\n");
+  if (bytes(all) <= limit) return [all];
+  const hash = await crypto.subtle.digest("SHA-256", encoder.encode(JSON.stringify([header, blocks])));
+  const id = Array.from(new Uint8Array(hash).slice(0, 2), part => part.toString(16).padStart(2,"0")).join("").toUpperCase();
+  let digits = 1;
+  let packets;
+  do {
+    const markerReserve = bytes("\n[" + id + " " + "9".repeat(digits) + "/" + "9".repeat(digits) + "]");
+    packets = [];
+    let packet = header;
+    const room = limit - bytes(header + "\n") - markerReserve;
+    if (room < 4) throw new Error("見出しが長すぎます");
+    const pieces = blocks.flatMap(block => splitLongBlock(block, room));
+    for (const block of pieces) {
+      if (bytes([packet, block].join("\n")) + markerReserve > limit) {
+        packets.push(packet);
+        packet = header;
+      }
+      packet += "\n" + block;
+    }
+    packets.push(packet);
+  } while (String(packets.length).length > digits++);
+  return packets.map((packet, index) => packet + "\n[" + id + " " + (index + 1) + "/" + packets.length + "]");
+}
+
+function splitLongBlock(block, room) {
+  const parts = [];
+  let rest = block;
+  while (bytes(rest) > room) {
+    let size = 0;
+    let end = 0;
+    let boundary = 0;
+    for (const char of rest) {
+      size += bytes(char);
+      if (size > room) break;
+      end += char.length;
+      if (/[・、。／　 ]/u.test(char)) boundary = end;
+    }
+    const cut = boundary || end;
+    parts.push(rest.slice(0, cut));
+    rest = rest.slice(cut);
+  }
+  parts.push(rest);
+  return parts;
+}
+
+function element(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text) node.textContent = text;
+  return node;
+}
+
+function link(href, text) {
+  const anchor = element("a", "", text);
+  anchor.href = href;
+  anchor.target = "_blank";
+  anchor.rel = "noopener";
+  return anchor;
+}
+
+function renderDevice(id, width, height, packets, report) {
+  const device = $(id);
+  const phone = id === "phone";
+  const panel = Math.floor(width * .88);
+  const bubble = Math.floor((panel - 12) * .80);
+  const top = phone ? 47 : Math.floor(height * .10);
+  const viewport = element("div", "viewport");
+  const screen = element("div", phone ? "screen phone" : "screen");
+  screen.style.cssText = "--width:" + width + "px;--height:" + height + "px;--top:" + top + "px;--rail:" + (phone ? 0 : width - panel) + "px;--bubble:" + bubble + "px;--chat:" + Math.floor(Math.floor(height * .90) * .88) + "px";
+  screen.append(element("div", "screen-title", "QZSS 試験通報"));
+  const body = element("div", "screen-body");
+  if (!phone) {
+    const rail = element("div","rail");
+    rail.setAttribute("aria-hidden","true");
+    rail.append(element("span"));
+    body.append(rail);
+  }
+  const thread = element("div","thread");
+  thread.tabIndex = 0;
+  thread.setAttribute("aria-label", device.querySelector("h2").textContent + "のチャット");
+  const compact = !phone && $("compact").checked;
+  const receiveTime = report.received.slice(6, 11);
+  for (const packet of packets) {
+    const entry = element("div","packet");
+    if (phone) entry.append(element("div","meta","QZSS ・ " + receiveTime));
+    const bubbleText = (phone ? "" : "QZSS " + receiveTime + "\n") + (compact ? packet.replaceAll("\n"," ") : packet);
+    entry.append(element("div","bubble",bubbleText));
+    thread.append(entry);
+  }
+  body.append(thread);
+  screen.append(body, element("div","compose","メッセージ"));
+  viewport.append(screen);
+  device.querySelector(".viewport")?.remove();
+  device.append(viewport);
+}
+
+const select = $("scenario");
+const searchable = scenarios.map(report => [report.kind, report.time, report.title, report.group, ...report.blocks].join(" ").normalize("NFKC").toLowerCase());
+const snapshots = qzssArchive.runs.filter(run => run.files.length);
+const observations = snapshots.reduce((sum, run) => sum + run.frames, 0);
+$("coverage").textContent = snapshots.map(run => run.day.slice(5).replace("-", "/") + " " + run.kind + " " + run.distinct + "件").join(" ／ ") +
+  " ｜ 衛星別の配信記録 " + observations.toLocaleString("ja-JP") + "件 ｜ 第2回（12/17・12/24）は配信前";
+
+function filterReports() {
+  const previous = select.value;
+  const kind = $("kind").value;
+  const words = $("search").value.trim().normalize("NFKC").toLowerCase().split(/\s+/u);
+  const options = [];
+  for (const [index, report] of scenarios.entries()) {
+    if (kind && report.kind !== kind || !words.every(word => searchable[index].includes(word))) continue;
+    const page = report.data.page;
+    const extra = page ? " " + page.number + "/" + page.total : report.group ? " ・ " + report.group : "";
+    const region = report.blocks.find(block => block.startsWith("対象 "));
+    options.push(new Option(report.time + "  " + report.kind + "  " + report.title + extra + (region ? " ・ " + region.slice(3, 28) : ""), index));
+  }
+  select.replaceChildren(...options);
+  if (options.some(option => option.value === previous)) select.value = previous;
+  select.disabled = !options.length;
+  $("no-results").hidden = !!options.length;
+  $("previews").hidden = !options.length;
+  $("original").hidden = !options.length;
+  render().catch(showError);
+}
+
+function renderOriginal(report) {
+  $("raw-note").textContent = report.raw
+    ? "アーカイブの各レコードを時刻順に表示。複数衛星の同じ時刻も含みます。" : "衛星電文のページを結合した表示です。個々の原本はページ別の通報で確認できます。";
+  $("decoded").textContent = JSON.stringify(report.data, null, 2);
+  const list = $("repetitions");
+  list.replaceChildren();
+  if (!report.packets.length) return;
+  const table = element("table");
+  const head = table.createTHead().insertRow();
+  for (const label of ["配信時刻（JST）","衛星","元の電文（16進）"]) head.append(element("th","",label));
+  const body = table.createTBody();
+  for (const [time, satellite, raw] of report.packets) {
+    const row = body.insertRow();
+    row.insertCell().textContent = time;
+    const file = satellite + "_2026" + report.received.slice(0,5).replace("/","") + ".l1s";
+    row.insertCell().append(link(archive + file, satellite));
+    row.insertCell().textContent = raw;
+  }
+  list.append(table);
+}
+
+let renderId = 0;
+async function render() {
+  const requestId = ++renderId;
+  if (select.disabled) {
+    $("source").replaceChildren();
+    $("summary").replaceChildren();
+    $("reverse").disabled = true;
+    $("payloads").replaceChildren();
+    $("coordinates").replaceChildren();
+    return;
+  }
+  const report = scenarios[Number(select.value)];
+  const packets = await packetize(report);
+  if (requestId !== renderId) return;
+
+  const order = $("reverse");
+  order.disabled = packets.length === 1;
+  const shown = order.checked && !order.disabled ? packets.slice().reverse() : packets;
+  $("source").replaceChildren(link(report.url,"公式試験資料"), " ・ ", report.archive
+    ? "MT44の先頭は配信記録時刻（発表時刻欄なし）" : "MT43の先頭は原報の発表時刻をJSTに変換");
+  $("summary").replaceChildren(element("strong","",heading(report)),
+    element("span","","Mesh " + packets.length + "通 ・ " + packets.map(bytes).join(" / ") + " バイト（各通最大200）"),
+    element("span","",report.raw ? "衛星別の配信記録 " + report.rx + "件" : "衛星電文の復元表示"));
+  renderDevice("phone",390,420,shown,report);
+  renderDevice("deck",320,240,shown,report);
+  renderDevice("pager",480,222,shown,report);
+  $("payloads").replaceChildren(...packets.map(text => element("pre","payload",text)));
+  renderOriginal(report);
+  $("coordinates").replaceChildren();
+  for (const area of report.areas || []) {
+    const row = element("p","",area.label + " ");
+    row.append(link("https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(area.coord),area.coord));
+    $("coordinates").append(row);
+  }
+}
+async function verify() {
+  for (const report of scenarios) {
+    const packets = await packetize(report);
+    if (packets.some(packet => bytes(packet) > limit || !packet.startsWith(heading(report)))) throw new Error("Invalid packet");
+    const body = packets.flatMap(packet => packet.split("\n").slice(1).filter(line => !/^\[[0-9A-F]{4} \d+\/\d+\]$/.test(line)));
+    if (body.join("") !== report.blocks.join("")) throw new Error("Packet content changed");
+  }
+  if (scenarios.reduce((count, report) => count + report.packets.length, 0) !== observations) throw new Error("Archive frame count mismatch");
+  document.documentElement.dataset.verified = "true";
+}
+function showError(error) {
+  $("summary").textContent = "表示できませんでした。 " + error.message;
+}
+select.addEventListener("change", () => render().catch(showError));
+$("compact").addEventListener("change", () => render().catch(showError));
+$("reverse").addEventListener("change", () => render().catch(showError));
+$("kind").addEventListener("change", filterReports);
+$("search").addEventListener("input", filterReports);
+filterReports();
+verify().catch(showError);
+</script>
+</body>
+</html>
