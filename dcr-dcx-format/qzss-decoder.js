@@ -260,11 +260,15 @@ function notificationLines(items) {
 }
 
 function tsunamiNotificationLines(items) {
+  const headings = {"122":"[津波警報]","123":"[津波注意報]","124":"[津波予報]"};
   const summaries = {
     "122":"沿岸部・川沿いの人は直ちに高台や避難ビルなど安全な場所へ避難してください。警報が解除されるまで安全な場所から離れないでください。",
     "123":"海の中にいる人は直ちに海から上がり、海岸から離れてください。注意報が解除されるまで海に入らず、海岸に近づかないでください。"
   };
-  return unique((items ?? []).flatMap(item => summaries[item.code] ? [summaries[item.code]] : notificationLines([item])));
+  return unique((items ?? []).flatMap(item => {
+    const description = (summaries[item.code] ?? notificationLines([item]).join("")).replace(/[\r\n]/gu, "");
+    return description ? [(headings[item.code] ? headings[item.code] + "\n" : "") + description] : [];
+  }));
 }
 
 const missileInstructionSummaries = {
@@ -333,11 +337,6 @@ function formatQzss(decoded, received) {
   if (cat===5) {
     const cleared = data.warning.code==="2" || status==="取消";
     title = cleared ? "津波警報 解除" : label(data.warning);
-    if (!cleared) {
-      const headings = {"122":"[津波警報]","123":"[津波注意報]","124":"[津波予報]"};
-      const messageHeadings = unique(data.notifications.map(item => headings[item.code]).filter(Boolean));
-      if (messageHeadings.length) title = messageHeadings.join("");
-    }
     const notes = cleared ? (data.notifications ?? []).filter(item => item.code === "103") : data.notifications;
     blocks.push(...tsunamiNotificationLines(notes));
     const forecastRegions = unique(data.forecasts.map(item=>label(item.region)));
