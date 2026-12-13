@@ -19,9 +19,16 @@ main{max-width:1276px;padding:20px 18px 42px;margin:auto}
 .control,.details{background:white;border:1px solid var(--line);border-radius:12px;padding:16px 20px}
 .controls{display:flex;flex-wrap:wrap;align-items:end;gap:15px 24px}
 .report-layout{display:grid;grid-template-columns:minmax(240px,290px) minmax(0,1fr);gap:18px;align-items:start}
-.report-browser{position:sticky;top:12px;min-width:0}
+.report-browser{position:sticky;top:12px;min-width:0;max-height:calc(100vh - 24px);overflow:auto}
 .report-content{min-width:0}
 #result-count{margin:8px 0;color:var(--muted);font-size:.9rem}
+.raw-form{display:grid;gap:8px;margin:14px 0;padding:12px;border:1px solid var(--line);border-radius:8px;background:#f9fcfa}
+.raw-form label{font-size:.94rem}
+.raw-form p{margin:0;color:var(--muted);font-size:.82rem}
+.raw-form textarea{width:100%;min-height:92px;resize:vertical;padding:8px;border:1px solid #93aaa2;border-radius:6px;font:12px/1.5 ui-monospace,Consolas,monospace}
+.raw-form button{justify-self:start;padding:7px 12px;border:0;border-radius:6px;background:var(--teal);color:#fff;font:inherit;font-weight:650;cursor:pointer}
+.raw-form button:hover{background:#064d3e}
+.raw-form .raw-error{min-height:1.25em;color:#a32525}
 #reports{list-style:none;margin:0;padding:0;max-height:clamp(12rem,calc(100vh - 262px),42rem);overflow:auto;border:1px solid var(--line);border-radius:8px}
 #reports li+li{border-top:1px solid var(--line)}
 .report-row{display:grid;gap:3px;width:100%;border:0;border-left:3px solid transparent;background:white;padding:9px 10px;text-align:left;font:inherit;color:var(--ink);cursor:pointer}
@@ -96,19 +103,26 @@ a{color:var(--teal);text-underline-offset:.18em}
 ul{padding-left:20px}
 :focus-visible{outline:2px solid #087e63;outline-offset:2px}
 @media(max-width:1140px){.previews{grid-template-columns:1fr}.phone{margin:0}}
-@media(max-width:760px){.report-layout{grid-template-columns:1fr}.report-browser{position:static}#reports{max-height:15rem}.control,.details{padding:14px}}
+@media(max-width:760px){.report-layout{grid-template-columns:1fr}.report-browser{position:static;max-height:none;overflow:visible}#reports{max-height:15rem}.control,.details{padding:14px}}
 </style>
 </head>
 <body>
 <header class="hero">
 <p>Meshtastic 表示フォーマット検証用 ・ QZSS L1S 2026年12月公開試験アーカイブ（非公式プレビュー）</p>
 <h1>Meshtastic 向け 災危通報チャットプレビュー</h1>
-<p>12月第1回の試験電文を、スマートフォンとMUI端末で比較できます。実際の緊急災害情報の配信ページではありません（<a href="https://github.com/sake846/dcr-dcx-format" target="_blank" rel="noopener noreferrer" style="color:#c9e7dc">GitHub</a>）。</p>
+<p>試験電文の端末表示を比較できます。DCR/DCXの32バイト生データも入力して復号できます。実際の緊急災害情報の配信ページではありません（<a href="https://github.com/sake846/dcr-dcx-format" target="_blank" rel="noopener noreferrer" style="color:#c9e7dc">GitHub</a>）。</p>
 </header>
 <main class="report-layout">
 <aside class="control report-browser" aria-labelledby="report-heading">
-<h2 id="report-heading">試験通報</h2>
+<h2 id="report-heading">通報一覧</h2>
 <p id="coverage" class="coverage"></p>
+<form id="raw-form" class="raw-form">
+<label for="raw-data">DCR/DCX生データを入力</label>
+<p id="raw-help">32バイト（16進2桁×32個）を空白区切りで入力します。複数電文も貼り付けできます。</p>
+<textarea id="raw-data" rows="4" spellcheck="false" autocapitalize="characters" autocomplete="off" aria-describedby="raw-help raw-error" placeholder="C6 AD F6 32 91 80 05 03 F2 A0 8A D4 11 82 82 35 50 7D AA 0F C9 42 F0 A8 61 30 00 11 E1 BA D5 14"></textarea>
+<button type="submit">復号して表示</button>
+<p id="raw-error" class="raw-error" aria-live="polite"></p>
+</form>
 <div class="filters">
 <label for="kind">通報種別<select id="kind"><option value="">すべて</option><option>MT43</option><option>MT44</option></select></label>
 <label for="search">検索<input id="search" type="search" placeholder="例：津波、函館、14:30"></label>
@@ -159,7 +173,7 @@ ul{padding-left:20px}
 </details>
 <details class="details" id="source-info" open>
 <summary>元の情報</summary>
-<p>端末画面のノード名と受信時刻は表示例です。受信時刻にはアーカイブの記録時刻を使っています。</p>
+<p id="receive-note">端末画面のノード名と受信時刻は表示例です。受信時刻にはアーカイブの記録時刻を使っています。</p>
 <h3>原文・指示文</h3>
 <div id="original-text"></div>
 <h3>通報パラメータ</h3>

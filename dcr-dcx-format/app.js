@@ -1,5 +1,6 @@
 "use strict";
-const scenarios = archiveReports(qzssArchive);
+const archiveScenarios = archiveReports(qzssArchive);
+let scenarios = archiveScenarios;
 const archive = "https://sys.qzss.go.jp/dod/api/get/l1s?id=";
 const encoder = new TextEncoder();
 const bytes = text => encoder.encode(text).length;
@@ -108,7 +109,7 @@ function renderDevice(id, width, height, packets, report) {
   const viewport = element("div", "viewport");
   const screen = element("div", phone ? "screen phone" : "screen");
   screen.style.cssText = "--width:" + width + "px;--height:" + height + "px;--top:" + top + "px;--rail:" + (phone ? 0 : width - panel) + "px;--bubble:" + bubble + "px;--chat:" + Math.floor(Math.floor(height * .90) * .88) + "px";
-  screen.append(element("div", "screen-title", "QZSS 試験通報"));
+  screen.append(element("div", "screen-title", report.manual ? report.kind + " 生データ" : "QZSS 試験通報"));
   const body = element("div", "screen-body");
   if (!phone) {
     const rail = element("div","rail");
@@ -164,7 +165,7 @@ function renderDeckPro(packets, report) {
 
 const reportList = $("reports");
 let activeReport = -1;
-const searchable = scenarios.map(report => [report.kind, report.time, report.title, report.status, report.group, ...report.blocks].join(" ").normalize("NFKC").toLowerCase());
+let searchable = scenarios.map(report => [report.kind, report.time, report.title, report.status, report.group, ...report.blocks].join(" ").normalize("NFKC").toLowerCase());
 const snapshots = qzssArchive.runs.filter(run => run.files.length);
 const observations = snapshots.reduce((sum, run) => sum + run.frames, 0);
 $("coverage").textContent = snapshots.map(run => run.kind + " " + run.distinct + "電文").join(" ／ ") +
@@ -183,7 +184,7 @@ function filterReports() {
   reportList.replaceChildren(...matches.map(index => {
     const report = scenarios[index];
     const region = report.blocks.find(block => block.startsWith("対象 "));
-    const extra = [report.group, region?.slice(3)].filter(Boolean).join(" ・ ");
+    const extra = [report.manual ? "生データ入力" : report.group, region?.slice(3)].filter(Boolean).join(" ・ ");
     const item = element("li");
     const button = element("button", "report-row");
     button.type = "button";
@@ -276,16 +277,18 @@ function renderOriginal(report) {
     row.append(...values.map(value => element("td", "", value)));
     return row;
   }));
-  $("raw-note").textContent = report.satellitePages
-    ? "結合に使った衛星電文と元のページ番号を配信時刻順に表示しています。"
-    : "アーカイブの各レコードを時刻順に表示。複数衛星の同じ時刻も含みます。";
+  $("raw-note").textContent = report.manual
+    ? "入力された生データを受信時刻の例とともに表示しています。受信時刻は現在時刻で補っています。"
+    : report.satellitePages
+      ? "結合に使った衛星電文と元のページ番号を配信時刻順に表示しています。"
+      : "アーカイブの各レコードを時刻順に表示。複数衛星の同じ時刻も含みます。";
   $("decoded").textContent = JSON.stringify(report.data, null, 2);
   const list = $("repetitions");
   list.replaceChildren();
   if (!report.packets.length) return;
   const table = element("table");
   const head = table.createTHead().insertRow();
-  const headers = ["配信時刻（JST）", "衛星"];
+  const headers = ["配信時刻（JST）", report.manual ? "入力元" : "衛星"];
   if (report.satellitePages) headers.push("衛星ページ");
   headers.push("元の電文（16進）");
   for (const label of headers) head.append(element("th", "", label));
@@ -293,8 +296,11 @@ function renderOriginal(report) {
   for (const [time, satellite, raw, page] of report.packets) {
     const row = body.insertRow();
     row.insertCell().textContent = time;
-    const file = satellite + "_" + report.day.replaceAll("-","") + ".l1s";
-    row.insertCell().append(link(archive + file, satellite));
+    if (report.manual) row.insertCell().textContent = satellite;
+    else {
+      const file = satellite + "_" + report.day.replaceAll("-","") + ".l1s";
+      row.insertCell().append(link(archive + file, satellite));
+    }
     if (report.satellitePages) row.insertCell().textContent = page + "/" + report.data.total;
     row.insertCell().textContent = raw;
   }
@@ -312,12 +318,18 @@ async function render() {
   const order = $("reverse");
   order.disabled = packets.length < 2;
   const shown = order.checked && !order.disabled ? packets.slice().reverse() : packets;
-  $("source").replaceChildren(link(report.url,"公式試験資料"), " ・ ", report.archive
-    ? "MT44の衛星時刻は配信記録で確認できます" : "MT43は原報の発表時刻をJSTで表示");
+  if (report.manual) {
+    $("source").textContent = "入力された生データをこのブラウザ内で復号しました。";
+    $("receive-note").textContent = "受信時刻は表示例として、入力時の現在時刻をJSTで表示しています。";
+  } else {
+    $("source").replaceChildren(link(report.url,"公式試験資料"), " ・ ", report.archive
+      ? "MT44の衛星時刻は配信記録で確認できます" : "MT43は原報の発表時刻をJSTで表示");
+    $("receive-note").textContent = "端末画面のノード名と受信時刻は表示例です。受信時刻にはアーカイブの記録時刻を使っています。";
+  }
   $("summary").replaceChildren(element("strong","",heading(report)),
     element("span","",packets.length ? "Mesh " + packets.length + "通 ・ " + packets.map(bytes).join(" / ") + " バイト（各通最大200）"
       : "全ページが揃うまでMesh送信を保留"),
-    element("span","",report.satellitePages ? "衛星ページ " + report.group : "衛星別の配信記録 " + report.rx + "件"));
+    element("span","",report.manual ? "入力電文 " + report.rx + "件" : report.satellitePages ? "衛星ページ " + report.group : "衛星別の配信記録 " + report.rx + "件"));
   renderDevice("phone",390,420,shown,report);
   renderDeckPro(shown,report);
   renderDevice("deck",320,240,shown,report);
@@ -334,7 +346,7 @@ async function render() {
   }
 }
 async function verify() {
-  for (const report of scenarios) {
+  for (const report of archiveScenarios) {
     const packets = await packetize(report);
     if (report.data.complete === false && packets.length) throw new Error("Incomplete satellite report was split");
     const header = heading(report);
@@ -351,16 +363,69 @@ async function verify() {
     if (body.join("") !== report.blocks.join("")) throw new Error("Packet content changed");
   }
   for (const run of snapshots) {
-    const decoded = scenarios.filter(report => report.kind === run.kind);
+    const decoded = archiveScenarios.filter(report => report.kind === run.kind);
     const frameCount = decoded.reduce((count, report) => count + (report.satellitePages ?? 1), 0);
     if (frameCount !== run.distinct) throw new Error("Archive report count mismatch");
   }
-  if (scenarios.reduce((count, report) => count + report.packets.length, 0) !== observations) throw new Error("Archive frame count mismatch");
+  if (archiveScenarios.reduce((count, report) => count + report.packets.length, 0) !== observations) throw new Error("Archive frame count mismatch");
   document.documentElement.dataset.verified = "true";
 }
 function showError(error) {
   $("summary").textContent = "表示できませんでした。 " + error.message;
 }
+function parseRawFrames(input) {
+  const parts = input.trim().split(/\s+/u);
+  if (!input.trim()) throw new Error("生データを入力してください。");
+  if (parts.every(part => /^[0-9a-f]{64}$/iu.test(part))) return parts.map(part => part.toUpperCase());
+  if (!parts.every(part => /^[0-9a-f]{2}$/iu.test(part)))
+    throw new Error("16進2桁のバイト32個（空白区切り）または64桁の16進数で入力してください。");
+  if (parts.length % 32 !== 0)
+    throw new Error("バイト数が32の倍数ではありません。1電文につき32バイト必要です。");
+  return Array.from({length:parts.length / 32}, (_, index) => parts.slice(index * 32, index * 32 + 32).join("").toUpperCase());
+}
+function decodeRawFrames(frames) {
+  const received = new Date().toISOString();
+  const receivedLabel = jst(received);
+  const uniqueReports = new Map();
+  frames.forEach((raw, index) => {
+    let decoded;
+    try {
+      decoded = decodeQzss(raw, received);
+    } catch (error) {
+      throw new Error((index + 1) + "通目: " + error.message);
+    }
+    if (!uniqueReports.has(decoded.key)) {
+      const report = {
+        ...formatQzss(decoded, received), kind:"MT" + decoded.mt, day:received.slice(0,10),
+        received:receivedLabel, archive:decoded.mt === 44, key:decoded.key, raw, url:"",
+        data:decoded.data, packets:[], rx:0, manual:true
+      };
+      uniqueReports.set(decoded.key, report);
+    }
+    const report = uniqueReports.get(decoded.key);
+    report.packets.push([receivedLabel, "手入力", raw, decoded.data.page?.number]);
+    report.rx++;
+  });
+  return assembleNankai(uniqueReports.values());
+}
+$("raw-form").addEventListener("submit", event => {
+  event.preventDefault();
+  $("raw-error").textContent = "";
+  try {
+    const frames = parseRawFrames($("raw-data").value);
+    const reports = decodeRawFrames(frames);
+    if (!reports.length) throw new Error("災危通報の電文がありません。");
+    scenarios = [...reports, ...archiveScenarios];
+    searchable = scenarios.map(report => [report.kind, report.time, report.title, report.status, report.group, ...report.blocks]
+      .join(" ").normalize("NFKC").toLowerCase());
+    $("kind").value = "";
+    $("search").value = "";
+    activeReport = 0;
+    filterReports();
+  } catch (error) {
+    $("raw-error").textContent = error.message;
+  }
+});
 reportList.addEventListener("click", event => {
   const button = event.target.closest(".report-row");
   if (button) selectReport(Number(button.dataset.index));
