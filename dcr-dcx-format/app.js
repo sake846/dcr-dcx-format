@@ -223,7 +223,11 @@ const parameterNames = {
   target_regions:"対象地域", notifications:"防災上の留意事項", warning:"警報", warning_type:"予報種別",
   warning_state:"発表状態", observations:"観測", forecasts:"予報", warnings:"地域別の警報",
   region:"地域", intensity:"震度", height:"津波の高さ", arrival:"到達予想", elapsed_time:"発表からの経過時間",
-  depth:"震源の深さ", magnitude:"マグニチュード", epicenter:"震央地名", position:"震央座標",
+  tsunamigenic_potential:"津波発生可能性", typhoon_number:"台風番号", reference_time:"基準時刻",
+  reference_time_type:"基準時刻の種別", elapsed_hours:"基準時刻からの経過", scale_category:"台風の大きさ",
+  intensity_category:"台風の強さ", central_pressure:"中心気圧", maximum_wind_speed:"最大風速",
+  maximum_gust_speed:"最大瞬間風速", unsupported_payload:"未対応の電文項目", target_area_status:"対象範囲の復号状態",
+  nwp_tsunami_height:"津波の高さ", depth:"震源の深さ", magnitude:"マグニチュード", epicenter:"震央地名", position:"位置",
   intensity_lower:"予想震度の下限", intensity_upper:"予想震度の上限",
   long_period_ground_motion_lower:"長周期地震動階級の下限", long_period_ground_motion_upper:"長周期地震動階級の上限",
   volcano:"火山", activity_time:"火山活動時刻", activity_time_ambiguity:"活動時刻の曖昧さ",
@@ -319,7 +323,8 @@ async function render() {
   order.disabled = packets.length < 2;
   const shown = order.checked && !order.disabled ? packets.slice().reverse() : packets;
   if (report.manual) {
-    $("source").textContent = "入力された生データをこのブラウザ内で復号しました。";
+    $("source").replaceChildren("入力された生データをこのブラウザ内で復号しました。仕様: ",
+      link("https://qzss.go.jp/technical/download/ps-is-qzss.html","QZSSユーザインターフェース仕様書"));
     $("receive-note").textContent = "受信時刻は表示例として、入力時の現在時刻をJSTで表示しています。";
   } else {
     $("source").replaceChildren(link(report.url,"公式試験資料"), " ・ ", report.archive
@@ -449,3 +454,4 @@ $("kind").addEventListener("change", filterReports);
 $("search").addEventListener("input", filterReports);
 filterReports();
 verify().catch(showError);
+

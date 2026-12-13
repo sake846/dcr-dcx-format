@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="description" content="QZSS L1S 公開試験電文をスマートフォンおよび Meshtastic 端末画面で表示比較するための非公式・技術検証用チャットプレビューです。">
+<meta name="description" content="QZSS L1S災危通報の試験アーカイブと、受信したMT43・MT44電文をMeshtasticチャット画面で確認する技術検証用プレビューです。">
 <title>Meshtastic 向け QZSS 災危通報チャットプレビュー（技術検証用）</title>
 <style>
 :root{color-scheme:light;--ink:#142c29;--muted:#506964;--line:#cfddd7;--teal:#096450;--paper:#f3f7f4;font-family:system-ui,"Yu Gothic UI",Meiryo,sans-serif}
@@ -108,9 +108,9 @@ ul{padding-left:20px}
 </head>
 <body>
 <header class="hero">
-<p>Meshtastic 表示フォーマット検証用 ・ QZSS L1S 2026年12月公開試験アーカイブ（非公式プレビュー）</p>
+<p>Meshtastic 表示フォーマット検証用 ・ QZSS L1S 災危通報</p>
 <h1>Meshtastic 向け 災危通報チャットプレビュー</h1>
-<p>試験電文の端末表示を比較できます。DCR/DCXの32バイト生データも入力して復号できます。実際の緊急災害情報の配信ページではありません（<a href="https://github.com/sake846/dcr-dcx-format" target="_blank" rel="noopener noreferrer" style="color:#c9e7dc">GitHub</a>）。</p>
+<p>収録した試験配信の一覧に加え、受信したMT43・MT44の32バイト電文を入力して表示できます。辞書にないコードは数値で示します。これは電文の確認用で、緊急情報を受信・配信するサービスではありません（<a href="https://github.com/sake846/dcr-dcx-format" target="_blank" rel="noopener noreferrer" style="color:#c9e7dc">GitHub</a>）。</p>
 </header>
 <main class="report-layout">
 <aside class="control report-browser" aria-labelledby="report-heading">
@@ -129,7 +129,7 @@ ul{padding-left:20px}
 </div>
 <p id="result-count" aria-live="polite"></p>
 <ul id="reports" aria-labelledby="report-heading"></ul>
-<p id="no-results" hidden>該当する試験通報がありません。</p>
+<p id="no-results" hidden>該当する通報がありません。</p>
 </aside>
 <div class="report-content" id="report-content">
 <div class="controls" role="group" aria-label="画面例の設定">
@@ -202,3 +202,4 @@ ul{padding-left:20px}
 <script src="app.js"></script>
 </body>
 </html>
+
