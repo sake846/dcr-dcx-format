@@ -7,8 +7,9 @@ const limit = 200;
 const $ = id => document.getElementById(id);
 
 function heading(report) {
-  const status = report.archive ? "[試験]" : "[訓練] " + report.time + " 発表";
-  return status + "\n種別 " + report.title;
+  if (report.archive) return "[" + (report.status || "試験") + "]\n種別 " + report.title;
+  const classification = report.data.report_classification?.code === "7" ? "[訓練] " : "";
+  return classification + report.time + " 発表\n種別 " + report.title;
 }
 
 const bodySeparator = "\n\n";
@@ -24,7 +25,7 @@ async function packetize(report) {
   const blocks = report.blocks;
   const all = blocks.length ? header + bodySeparator + blocks.join("\n") : header;
   if (bytes(all) <= limit) return [all];
-  const identity = [report.archive ? null : report.time, report.archive, report.title, blocks];
+  const identity = [report.archive ? null : report.time, report.archive, report.status, report.title, blocks];
   const hash = await crypto.subtle.digest("SHA-256", encoder.encode(JSON.stringify(identity)));
   const id = Array.from(new Uint8Array(hash).slice(0, 2), part => part.toString(16).padStart(2,"0")).join("").toUpperCase();
   let digits = 1;
@@ -160,7 +161,7 @@ function renderDeckPro(packets, report) {
 
 const reportList = $("reports");
 let activeReport = -1;
-const searchable = scenarios.map(report => [report.kind, report.time, report.title, report.group, ...report.blocks].join(" ").normalize("NFKC").toLowerCase());
+const searchable = scenarios.map(report => [report.kind, report.time, report.title, report.status, report.group, ...report.blocks].join(" ").normalize("NFKC").toLowerCase());
 const snapshots = qzssArchive.runs.filter(run => run.files.length);
 const observations = snapshots.reduce((sum, run) => sum + run.frames, 0);
 $("coverage").textContent = snapshots.map(run => run.kind + " " + run.distinct + "電文").join(" ／ ") +
@@ -184,7 +185,8 @@ function filterReports() {
     const button = element("button", "report-row");
     button.type = "button";
     button.dataset.index = index;
-    button.append(element("span", "", report.time + " ・ " + report.kind),
+    const state = report.status && report.status !== "発表" ? " ・ " + report.status : "";
+    button.append(element("span", "", report.time + " ・ " + report.kind + state),
       element("strong", "", report.title));
     if (extra) button.append(element("span", "", extra));
     item.append(button);
@@ -379,3 +381,4 @@ $("kind").addEventListener("change", filterReports);
 $("search").addEventListener("input", filterReports);
 filterReports();
 verify().catch(showError);
+

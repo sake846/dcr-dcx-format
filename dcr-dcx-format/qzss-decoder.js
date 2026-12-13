@@ -223,13 +223,50 @@ function groupByLabel(items, key) {
   return Array.from(groups,([title,regions])=>title+" "+Array.from(regions).join("・"));
 }
 
+function dcrInformationStatus(cat, code) {
+  const value = Number(code);
+  if (cat === 6) return value === 0 ? "発表" : "";
+  if (cat === 14) return ({0:"発表",1:"訂正"})[value] ?? "";
+  if ([1,2,3,4,5].includes(cat)) return ({0:"発表",2:"取消"})[value] ?? "";
+  if (cat === 8 || [9,10,11,12].includes(cat)) return ({0:"発表",1:"訂正",2:"取消"})[value] ?? "";
+  return ({0:"発表",1:"訂正",2:"取消"})[value] ?? "";
+}
+
+function dcxInformationStatus(data) {
+  const provider = Number(data.provider.code);
+  const instruction = Number(data.instruction.content.code);
+  const hazard = Number(data.hazard.type.code);
+  const jAlert = provider === 2 || provider === 3;
+  const test = data.message_type.code === "0" || hazard === 13 || hazard === 113 || instruction === 126 ||
+    (jAlert && instruction === 136);
+  const allClear = jAlert && [129,130,131,135].includes(instruction);
+  const cancelled = data.message_type.code === "3";
+  const cleared = allClear || cancelled;
+  const status = test ? "試験" : allClear ? "避難解除" : cancelled ? (jAlert ? "誤報取消" : "解除") :
+    data.message_type.code === "2" ? "更新" : "警報";
+  return {status,test,cleared,jAlert};
+}
+
+function unique(items) {
+  return [...new Set(items.filter(Boolean))];
+}
+
+function notificationLines(items) {
+  const lines = unique((items ?? []).flatMap(item => label(item).split(/\r?\n/u)
+    .map(line => line.trim()).filter(line => line && !/^＜.*＞$/u.test(line))
+    .flatMap(line => line.split(/(?<=。)/u).map(sentence => sentence.trim()).filter(Boolean))
+    .map(sentence => /避難|海から上が|海岸から離|海に入ら|海岸に近づ/u.test(sentence)
+      ? "指示 " + sentence : "注意 " + sentence)));
+  return [...lines.filter(line => line.startsWith("指示 ")), ...lines.filter(line => line.startsWith("注意 "))];
+}
+
 function formatQzss(decoded, received) {
   const {mt,cat,data} = decoded;
   const archive = mt===44;
   const time = jst(archive ? received : data.report_time.value);
   const blocks = [], areas = [];
-  const regions = (data.target_regions??[]).map(label);
-  if (regions.length) blocks.push("対象 "+(regions.length===47 ? "全国" : [...new Set(regions)].join("・")));
+  const regions = unique((data.target_regions??[]).map(label));
+  const target = () => regions.length && blocks.push("対象 "+(regions.length===47 ? "全国" : regions.join("・")));
   function centre(name, latitude, longitude) {
     const coord = latitude.toFixed(6)+","+longitude.toFixed(6);
     blocks.push(name+" "+coord);
@@ -238,14 +275,18 @@ function formatQzss(decoded, received) {
   if (archive) {
     const provider = Number(data.provider.code);
     const group = ["","Lアラート","Jアラート・消防庁","Jアラート・関係省庁","自治体"][provider];
+    const state = dcxInformationStatus(data);
     const instruction = data.instruction.content;
     if (!["0","126","136"].includes(instruction.code)) {
-      for (const sentence of label(instruction).split(/(?<=。)|\n/u).map(text=>text.trim()).filter(Boolean))
-        blocks.push("指示 "+sentence);
+      blocks.push(...unique(label(instruction).split(/(?<=。)|\r?\n/u).map(text=>text.trim())
+        .filter(Boolean).map(sentence=>"指示 "+sentence)));
     }
     if (data.evacuation) blocks.push(data.evacuation.direction.code==="1" ? "指示 追加範囲へ移動" : "指示 追加範囲から離れる");
-    const severity = ["","中程度","重大","極めて重大"][Number(data.severity.code)];
-    if (severity) blocks.push("重大度 "+severity);
+    target();
+    if (!state.test && !state.cleared && !state.jAlert) {
+      const severity = ["","中程度","重大","極めて重大"][Number(data.severity.code)];
+      if (severity) blocks.push("重大度 "+severity);
+    }
     if (data.onset.value) blocks.push("発生見込み "+jst(data.onset.value));
     const duration = ["","6時間未満","6時間以上12時間未満","12時間以上24時間未満"][Number(data.duration.code)];
     if (duration) blocks.push("継続見込み "+duration);
@@ -257,26 +298,29 @@ function formatQzss(decoded, received) {
     }
     ellipse("主範囲中心",data.specific_settings?.refined_ellipse??data.main_ellipse);
     ellipse("追加範囲中心",data.evacuation?.ellipse);
-    return {time,title:qzssHazardNames[cat]??label(data.hazard.type),group,blocks,areas};
+    if (group) blocks.push("配信元 "+group);
+    return {time,title:qzssHazardNames[cat]??label(data.hazard.type),group,status:state.status,blocks:unique(blocks),areas};
   }
 
   let title = {1:"緊急地震速報",2:"震源情報",3:"震度情報",4:"南海トラフ地震臨時情報",5:"津波情報",8:"火山情報",
     9:"降灰予報",10:"気象警報",11:"洪水情報"}[cat];
+  const status = dcrInformationStatus(cat,data.information_type.code);
   if (cat===5) {
-    const cleared = data.warning.code==="2";
+    const cleared = data.warning.code==="2" || status==="取消";
     title = cleared ? "津波警報 解除" : label(data.warning);
-    if (!cleared && time.endsWith("13:25")) title+=" 更新"; // December trial scenario 2.
-    blocks.push("対象 "+data.forecasts.map(item=>label(item.region)).join("・"));
-    if (cleared) blocks.push("注意 しばらく海面変動が続く見込み");
-    else {
-      blocks.push("指示 沿岸部や川沿いから直ちに高台などへ避難。解除まで安全な場所に留まる。");
+    const notes = cleared ? (data.notifications ?? []).filter(item => item.code === "103") : data.notifications;
+    blocks.push(...notificationLines(notes));
+    const forecastRegions = unique(data.forecasts.map(item=>label(item.region)));
+    if (forecastRegions.length) blocks.push("対象 "+forecastRegions.join("・"));
+    if (!cleared) {
       const forecast = item => "到達予想 "+(jst(item.arrival.value).slice(6)||"不明")+"／津波高 "+label(item.height);
       const descriptions = groupByLabel(data.forecasts,forecast);
       blocks.push(...(descriptions.length===1 ? [forecast(data.forecasts[0])+"（全対象）"] : descriptions));
     }
   } else {
-    blocks.push(...(data.notifications??[]).map(item=>"注意 "+label(item)));
+    blocks.push(...notificationLines(data.notifications));
   }
+  target();
   if (cat===1 || cat===2) {
     blocks.push("震央 "+label(data.epicenter),"M"+label(data.magnitude)+"／深さ "+label(data.depth));
   }
@@ -292,15 +336,16 @@ function formatQzss(decoded, received) {
   if (data.activity_time?.value) blocks.push(label(data.volcano)+" 活動 "+jst(data.activity_time.value));
   if (data.warnings) {
     const entries = groupByLabel(data.warnings,item=>label(item.warning));
-    if (entries.length===1) {
-      title = cat===11 && data.warnings[0].warning.code==="1" ? "洪水情報 解除" : label(data.warnings[0].warning);
-      blocks.push("対象 "+data.warnings.map(item=>label(item.region)).join("・"));
-    } else blocks.push(...entries);
+    for (const entry of entries) blocks.push("警報 "+entry);
+    const warningRegions = unique(data.warnings.map(item=>label(item.region)));
+    if (warningRegions.length) blocks.push("対象 "+warningRegions.join("・"));
+    if (cat===11 && data.warnings.length && data.warnings.every(item=>item.warning.code==="1")) title="洪水情報 解除";
   }
   if (data.page) {
     title+="（"+label(data.information_serial)+"）";
   }
-  return {time,title,blocks,areas};
+  if (status && status!=="発表" && !title.includes(status) && !(status==="取消" && title.includes("解除"))) title+=" "+status;
+  return {time,title,status,blocks:unique(blocks),areas};
 }
 
 function l1sText(hex) {
@@ -364,3 +409,4 @@ function archiveReports(archive) {
   }
   return assembleNankai(reports.values());
 }
+
