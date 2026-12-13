@@ -451,10 +451,28 @@ function formatQzss(decoded, received) {
   if (data.activity_time?.value) blocks.push(label(data.volcano)+" 活動 "+jst(data.activity_time.value));
   if (data.warnings) {
     if (cat!==14) {
-      const entries = groupByLabel(data.warnings,item=>label(item.warning));
-      for (const entry of entries) blocks.push("警報 "+entry);
-      const warningRegions = unique(data.warnings.map(item=>label(item.region)));
-      if (warningRegions.length) blocks.push("対象 "+warningRegions.join("・"));
+      if (cat===10) {
+        const groups = new Map();
+        for (const item of data.warnings) {
+          const name=label(item.warning);
+          if (!groups.has(name)) groups.set(name,{code:item.warning.code,regions:new Set()});
+          groups.get(name).regions.add(label(item.region));
+        }
+        const informationalCodes=new Set(["21","22","23","31"]);
+        const cleared=data.warning_state.code==="2";
+        for (const [name,group] of groups) {
+          const regions=[...group.regions];
+          if (informationalCodes.has(group.code))
+            blocks.push(name+"：\n"+regions.map(region=>"　"+region).join("\n"));
+          else
+            blocks.push((cleared?"警報解除 ":"警報 ")+name+" "+regions.join("・"));
+        }
+      } else {
+        const entries = groupByLabel(data.warnings,item=>label(item.warning));
+        for (const entry of entries) blocks.push("警報 "+entry);
+        const warningRegions = unique(data.warnings.map(item=>label(item.region)));
+        if (warningRegions.length) blocks.push("対象 "+warningRegions.join("・"));
+      }
     }
     if (cat===11 && data.warnings.length && data.warnings.every(item=>item.warning.code==="1")) title="洪水情報 解除";
   }
