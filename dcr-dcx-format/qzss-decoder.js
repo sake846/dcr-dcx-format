@@ -268,6 +268,26 @@ function tsunamiNotificationLines(items) {
   return unique((items ?? []).flatMap(item => summaries[item.code] ? [summaries[item.code]] : notificationLines([item])));
 }
 
+const missileInstructionSummaries = {
+  "128":["建物内か地下へ避難してください。ミサイル発射の可能性があります。"],
+  "129":["不審物を見つけたら近づかず、直ちに警察・消防へ通報してください。","ミサイルは通過したとみられます。"],
+  "130":["不審物を見つけたら近づかず、直ちに警察・消防へ通報してください。","ミサイルは海に落下したとみられます。"],
+  "131":["日本へのミサイル飛来はないとみられます。"],
+  "132":["直ちに建物内か地下へ避難してください。","ミサイルが周辺に落下するとみられます。"],
+  "133":["続報を待ち、屋内避難を続けてください。迎撃で破壊されました。破片が落下する可能性があります。"],
+  "134":["続報を待ち、屋内避難を続けてください。ミサイルが周辺に落下したとみられます。"],
+  "135":["日本へのミサイル落下はないとみられます。"]
+};
+
+function dcxInstructionLines(data) {
+  const {content,library,library_version} = data.instruction;
+  const fixedMissileInstruction = ["2","3"].includes(data.provider.code) && data.hazard.type.code === "8" &&
+    library.code === "1" && library_version.code === "0";
+  const lines = fixedMissileInstruction ? missileInstructionSummaries[content.code] : null;
+  return unique((lines ?? label(content).split(/(?<=。)|\r?\n/u))
+    .map(text => text.trim()).filter(Boolean).map(text => "指示 " + text));
+}
+
 function formatQzss(decoded, received) {
   const {mt,cat,data} = decoded;
   const archive = mt===44;
@@ -285,10 +305,7 @@ function formatQzss(decoded, received) {
     const group = ["","Lアラート","Jアラート・消防庁","Jアラート・関係省庁","自治体"][provider];
     const state = dcxInformationStatus(data);
     const instruction = data.instruction.content;
-    if (!["0","126","136"].includes(instruction.code)) {
-      blocks.push(...unique(label(instruction).split(/(?<=。)|\r?\n/u).map(text=>text.trim())
-        .filter(Boolean).map(sentence=>"指示 "+sentence)));
-    }
+    if (!["0","126","136"].includes(instruction.code)) blocks.push(...dcxInstructionLines(data));
     if (data.evacuation) blocks.push(data.evacuation.direction.code==="1" ? "指示 追加範囲へ移動" : "指示 追加範囲から離れる");
     target();
     if (!state.test && !state.cleared && !state.jAlert) {
@@ -417,4 +434,3 @@ function archiveReports(archive) {
   }
   return assembleNankai(reports.values());
 }
-

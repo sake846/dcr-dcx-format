@@ -381,4 +381,3 @@ $("kind").addEventListener("change", filterReports);
 $("search").addEventListener("input", filterReports);
 filterReports();
 verify().catch(showError);
-
