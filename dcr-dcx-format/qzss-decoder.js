@@ -466,22 +466,17 @@ function formatQzss(decoded, received) {
   if (data.warnings) {
     if (cat!==14) {
       if (cat===10) {
-        const informationalCodes=new Set(["21","22","23","31"]);
         const cleared=data.warning_state.code==="2";
         for (const group of warningRegionGroups(data.warnings)) {
-          const heading=informationalCodes.has(group.code)
-            ? (cleared?"解除 ":"")+group.name
-            : (cleared?"警報解除 ":"警報 ")+group.name;
+          const heading=(cleared?"解除 ":"")+group.name;
           blocks.push(regionalLines(heading,group.regions));
         }
       } else if (cat===11) {
         for (const group of warningRegionGroups(data.warnings))
           blocks.push(regionalLines(group.code==="1"?"解除対象":group.name,group.regions));
       } else {
-        const entries = groupByLabel(data.warnings,item=>label(item.warning));
-        for (const entry of entries) blocks.push("警報 "+entry);
-        const warningRegions = unique(data.warnings.map(item=>label(item.region)));
-        if (warningRegions.length) blocks.push("対象 "+warningRegions.join("・"));
+        for (const group of warningRegionGroups(data.warnings))
+          blocks.push(regionalLines(group.name,group.regions));
       }
     }
     if (cat===11 && data.warnings.length && data.warnings.every(item=>item.warning.code==="1")) title="洪水情報 解除";
