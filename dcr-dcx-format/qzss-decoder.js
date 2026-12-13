@@ -254,16 +254,15 @@ function unique(items) {
 function notificationLines(items) {
   const lines = unique((items ?? []).flatMap(item => label(item).split(/\r?\n/u)
     .map(line => line.trim()).filter(line => line && !/^＜.*＞$/u.test(line))
-    .flatMap(line => line.split(/(?<=。)/u).map(sentence => sentence.trim()).filter(Boolean))
-    .map(sentence => /避難|海から上が|海岸から離|海に入ら|海岸に近づ/u.test(sentence)
-      ? "指示 " + sentence : "注意 " + sentence)));
-  return [...lines.filter(line => line.startsWith("指示 ")), ...lines.filter(line => line.startsWith("注意 "))];
+    .flatMap(line => line.split(/(?<=。)/u).map(sentence => sentence.trim()).filter(Boolean))));
+  const isInstruction = line => /避難|海から上が|海岸から離|海に入ら|海岸に近づ/u.test(line);
+  return [...lines.filter(isInstruction), ...lines.filter(line => !isInstruction(line))];
 }
 
 function tsunamiNotificationLines(items) {
   const summaries = {
-    "122":"指示 沿岸部・川沿いの人は直ちに高台や避難ビルなど安全な場所へ避難してください。警報が解除されるまで安全な場所から離れないでください。",
-    "123":"指示 海の中にいる人は直ちに海から上がり、海岸から離れてください。注意報が解除されるまで海に入らず、海岸に近づかないでください。"
+    "122":"沿岸部・川沿いの人は直ちに高台や避難ビルなど安全な場所へ避難してください。警報が解除されるまで安全な場所から離れないでください。",
+    "123":"海の中にいる人は直ちに海から上がり、海岸から離れてください。注意報が解除されるまで海に入らず、海岸に近づかないでください。"
   };
   return unique((items ?? []).flatMap(item => summaries[item.code] ? [summaries[item.code]] : notificationLines([item])));
 }
@@ -284,8 +283,9 @@ function dcxInstructionLines(data) {
   const fixedMissileInstruction = ["2","3"].includes(data.provider.code) && data.hazard.type.code === "8" &&
     library.code === "1" && library_version.code === "0";
   const lines = fixedMissileInstruction ? missileInstructionSummaries[content.code] : null;
-  return unique((lines ?? label(content).split(/(?<=。)|\r?\n/u))
-    .map(text => text.trim()).filter(Boolean).map(text => "指示 " + text));
+  const text = unique((lines ?? label(content).split(/(?<=。)|\r?\n/u))
+    .map(text => text.trim()).filter(Boolean)).join("");
+  return text ? [text] : [];
 }
 
 function formatQzss(decoded, received) {
@@ -306,7 +306,7 @@ function formatQzss(decoded, received) {
     const state = dcxInformationStatus(data);
     const instruction = data.instruction.content;
     if (!["0","126","136"].includes(instruction.code)) blocks.push(...dcxInstructionLines(data));
-    if (data.evacuation) blocks.push(data.evacuation.direction.code==="1" ? "指示 追加範囲へ移動" : "指示 追加範囲から離れる");
+    if (data.evacuation) blocks.push(data.evacuation.direction.code==="1" ? "追加範囲へ移動" : "追加範囲から離れる");
     target();
     if (!state.test && !state.cleared && !state.jAlert) {
       const severity = ["","中程度","重大","極めて重大"][Number(data.severity.code)];
@@ -333,6 +333,11 @@ function formatQzss(decoded, received) {
   if (cat===5) {
     const cleared = data.warning.code==="2" || status==="取消";
     title = cleared ? "津波警報 解除" : label(data.warning);
+    if (!cleared) {
+      const headings = {"122":"[津波警報]","123":"[津波注意報]","124":"[津波予報]"};
+      const messageHeadings = unique(data.notifications.map(item => headings[item.code]).filter(Boolean));
+      if (messageHeadings.length) title = messageHeadings.join("");
+    }
     const notes = cleared ? (data.notifications ?? []).filter(item => item.code === "103") : data.notifications;
     blocks.push(...tsunamiNotificationLines(notes));
     const forecastRegions = unique(data.forecasts.map(item=>label(item.region)));
