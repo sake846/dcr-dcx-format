@@ -1,0 +1,13 @@
+QzssDcrCodeTables.h and selected definition data from QzssDcr.cpp
+Copyright (c) 2022 NBTK
+Licensed under the MIT License. The full license text is in QzssDcrCodeTables.LICENSE.
+Source checkout used: meshtastic/meshtastic-firmware, src/gps/QzssDcrCodeTables.h and src/gps/QzssDcr.cpp.
+
+Japanese municipality names in qzss-code-tables.js
+Derived from e-Stat StandardAreaCode.ttl, Statistics Bureau of Japan, retrieved 2026-11-24.
+https://data.e-stat.go.jp/lodw/download/rdfschema/StandardAreaCode.ttl
+Licensed under Creative Commons Attribution 4.0 International (CC BY 4.0):
+https://creativecommons.org/licenses/by/4.0/
+
+Selected DCX decoding definitions, CAMF instruction strings, and hazard-detail lookup values in qzss-decoder.js and qzss-complete-tables.js were adapted from meshtastic/meshtastic-firmware src/gps/QzssDcr.cpp.
+Meshtastic firmware source is licensed under GNU GPL version 3; see MESHTASTIC-GPL-3.0-LICENSE.txt.
