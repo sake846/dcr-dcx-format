@@ -260,6 +260,14 @@ function notificationLines(items) {
   return [...lines.filter(line => line.startsWith("指示 ")), ...lines.filter(line => line.startsWith("注意 "))];
 }
 
+function tsunamiNotificationLines(items) {
+  const summaries = {
+    "122":"指示 沿岸部・川沿いの人は直ちに高台や避難ビルなど安全な場所へ避難してください。警報が解除されるまで安全な場所から離れないでください。",
+    "123":"指示 海の中にいる人は直ちに海から上がり、海岸から離れてください。注意報が解除されるまで海に入らず、海岸に近づかないでください。"
+  };
+  return unique((items ?? []).flatMap(item => summaries[item.code] ? [summaries[item.code]] : notificationLines([item])));
+}
+
 function formatQzss(decoded, received) {
   const {mt,cat,data} = decoded;
   const archive = mt===44;
@@ -309,7 +317,7 @@ function formatQzss(decoded, received) {
     const cleared = data.warning.code==="2" || status==="取消";
     title = cleared ? "津波警報 解除" : label(data.warning);
     const notes = cleared ? (data.notifications ?? []).filter(item => item.code === "103") : data.notifications;
-    blocks.push(...notificationLines(notes));
+    blocks.push(...tsunamiNotificationLines(notes));
     const forecastRegions = unique(data.forecasts.map(item=>label(item.region)));
     if (forecastRegions.length) blocks.push("対象 "+forecastRegions.join("・"));
     if (!cleared) {
