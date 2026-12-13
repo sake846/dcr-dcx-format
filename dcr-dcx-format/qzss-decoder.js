@@ -274,6 +274,20 @@ function groupByLabel(items, key) {
   return Array.from(groups,([title,regions])=>title+" "+Array.from(regions).join("・"));
 }
 
+function warningRegionGroups(items) {
+  const groups = new Map();
+  for (const item of items) {
+    const code=item.warning.code;
+    if (!groups.has(code)) groups.set(code,{code,name:label(item.warning),regions:new Set()});
+    groups.get(code).regions.add(label(item.region));
+  }
+  return [...groups.values()].map(group=>({...group,regions:[...group.regions]}));
+}
+
+function regionalLines(heading, regions) {
+  return heading+"：\n"+regions.map(region=>"　"+region).join("\n");
+}
+
 function dcrInformationStatus(cat, code) {
   const value = Number(code);
   if (cat === 6) return value === 0 ? "発表" : "";
@@ -426,11 +440,11 @@ function formatQzss(decoded, received) {
     if (cleared) {
       status="解除";
       title="海上警報 解除";
-      const warningRegions=unique(data.warnings.map(item=>label(item.region)));
-      if (warningRegions.length) blocks.push("対象 "+warningRegions.join("・"));
+      for (const group of warningRegionGroups(data.warnings))
+        blocks.push(regionalLines("解除海域",group.regions));
     } else {
-      const entries=groupByLabel(data.warnings,item=>label(item.warning));
-      blocks.push(...entries.map(entry=>"海上警報 "+entry));
+      for (const group of warningRegionGroups(data.warnings))
+        blocks.push(regionalLines(group.code==="0"?"解除海域":group.name,group.regions));
     }
   } else {
     blocks.push(...notificationLines(data.notifications));
@@ -452,21 +466,17 @@ function formatQzss(decoded, received) {
   if (data.warnings) {
     if (cat!==14) {
       if (cat===10) {
-        const groups = new Map();
-        for (const item of data.warnings) {
-          const name=label(item.warning);
-          if (!groups.has(name)) groups.set(name,{code:item.warning.code,regions:new Set()});
-          groups.get(name).regions.add(label(item.region));
-        }
         const informationalCodes=new Set(["21","22","23","31"]);
         const cleared=data.warning_state.code==="2";
-        for (const [name,group] of groups) {
-          const regions=[...group.regions];
-          if (informationalCodes.has(group.code))
-            blocks.push(name+"：\n"+regions.map(region=>"　"+region).join("\n"));
-          else
-            blocks.push((cleared?"警報解除 ":"警報 ")+name+" "+regions.join("・"));
+        for (const group of warningRegionGroups(data.warnings)) {
+          const heading=informationalCodes.has(group.code)
+            ? (cleared?"解除 ":"")+group.name
+            : (cleared?"警報解除 ":"警報 ")+group.name;
+          blocks.push(regionalLines(heading,group.regions));
         }
+      } else if (cat===11) {
+        for (const group of warningRegionGroups(data.warnings))
+          blocks.push(regionalLines(group.code==="1"?"解除対象":group.name,group.regions));
       } else {
         const entries = groupByLabel(data.warnings,item=>label(item.warning));
         for (const entry of entries) blocks.push("警報 "+entry);
