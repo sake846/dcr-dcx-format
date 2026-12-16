@@ -453,8 +453,10 @@ async function verify() {
       if (bytes(packet) > limit || !packet.startsWith(prefix)) throw new Error("Invalid packet");
       return packet.slice(prefix.length).replaceAll("\n", "");
     });
-    if (body.join("") !== report.blocks.join("").replaceAll("\n", ""))
-      throw new Error("Packet content changed");
+    const expected = report.blocks.join("").replaceAll("\n", "");
+    if (body.join("") !== expected)
+      throw new Error("Packet content changed for " + report.kind + " " + report.title +
+        " (" + body.join("").length + "/" + expected.length + " characters)");
   }
   for (const run of snapshots) {
     const decoded = archiveScenarios.filter(report => report.kind === run.kind);
