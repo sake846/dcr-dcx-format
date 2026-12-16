@@ -18,16 +18,102 @@ function heading(report) {
 
 const bodySeparator = "\n\n";
 const previewNode = {name:"QZSS受信局", shortName:"QZSS"};
+const standardLayout = {headerSeparator:bodySeparator, blockSeparator:"\n", markerSeparator:"\n"};
 
-function fragmentPrefix(header, marker, first) {
-  return (first ? header + bodySeparator : "") + marker + "\n";
+function fragmentPrefix(header, marker, first, layout = standardLayout) {
+  return (first ? header + layout.headerSeparator : "") + marker + layout.markerSeparator;
 }
 
-async function packetize(report) {
+function japaneseDateTime(value) {
+  if (!value) return "";
+  const date = new Date(new Date(value).getTime() + 9 * 60 * 60 * 1000);
+  if (Number.isNaN(date.getTime())) return "";
+  return (date.getUTCMonth() + 1) + "月" + date.getUTCDate() + "日" +
+    date.getUTCHours() + "時" + String(date.getUTCMinutes()).padStart(2, "0") + "分";
+}
+
+function issueTime(report) {
+  if (report.data.report_time?.value) return report.data.report_time.value;
+  if (report.day) {
+    const time = report.received?.slice(6, 11) || report.packets?.[0]?.[0];
+    if (time && /^\d{2}:\d{2}$/u.test(time)) return report.day + "T" + time + ":00+09:00";
+  }
+  return undefined;
+}
+
+function azarashiFormat(report) {
+  const data = report.data;
+  const category = data.hazard?.type?.labels?.ja || data.hazard?.type?.labels?.en || report.title;
+  const informationType = data.information_type ? (data.information_type.labels?.ja || data.information_type.labels?.en) :
+    data.message_type ? (data.message_type.labels?.ja || data.message_type.labels?.en) : "情報";
+  const classification = data.report_classification
+    ? (data.report_classification.labels?.ja || data.report_classification.labels?.en)
+    : report.status || "発表";
+  const header = "防災気象情報(" + category + ")(" + (informationType || "情報") + ")(" + classification + ")";
+  const blocks = [];
+  if (data.report_classification?.code === "7" || data.message_type?.code === "0")
+    blocks.push("*** これは訓練です ***");
+  else if (report.status === "取消" || report.status === "解除" || report.status === "誤報取消")
+    blocks.push("*** 取り消しされました ***");
+
+  const notices = (data.notifications || []).map(item => item.labels?.ja || item.labels?.en).filter(Boolean);
+  if (notices.length) blocks.push(...notices);
+  const instruction = data.instruction?.content?.status === "valid"
+    ? data.instruction.content.labels?.ja || data.instruction.content.labels?.en : "";
+  if (instruction) blocks.push(instruction);
+  if (report.original) blocks.push(report.original);
+
+  const noticeText = notices.join("\n") + "\n" + instruction + "\n" + (report.original || "");
+  const detailLines = report.blocks.filter(block => block && !noticeText.includes(block));
+  const lead = {
+    "緊急地震速報":"緊急地震速報が発表されました。",
+    "震源情報":"地震がありました。",
+    "震度情報":"地震による揺れを観測しました。",
+    "南海トラフ地震臨時情報":"南海トラフ地震に関連する情報が発表されました。",
+    "津波情報":"津波に関する情報が発表されました。",
+    "北西太平洋津波情報":"北西太平洋の津波に関する情報です。",
+    "気象警報":"気象に関連する情報をお知らせします。",
+    "洪水情報":"河川の氾濫に関連する情報をお知らせします。",
+    "台風情報":"台風解析・予報情報が発表されました。",
+    "海上警報":"海上警報が発表されました。"
+  }[report.title.replace(/\s+(発表|訂正|取消|解除)$/u, "").replace(/ 全文$/u, "")];
+  const title = report.title.replace(/\s+(発表|訂正|取消|解除)$/u, "").replace(/ 全文$/u, "");
+  const leadText = lead || (data.volcano ? "火山に関連する情報をお知らせします。" : data.warning_type
+    ? "降灰に関連する情報をお知らせします。" : /津波/u.test(title) ? title + "を発表しました。"
+      : data.hazard ? category + "に関する情報が発表されました。" : "");
+  if (leadText && !notices.length && !instruction && !report.original) blocks.push(leadText);
+
+  const published = japaneseDateTime(issueTime(report));
+  if (published) blocks.push("発表時刻: " + published);
+  blocks.push(...detailLines.map(block => block
+    .replace(/^対象 /u, "対象地域: ")
+    .replace(/^発生見込み /u, "発生見込み: ")
+    .replace(/^継続見込み /u, "継続見込み: ")
+    .replace(/^到達予想 /u, "津波到達予想時刻: ")
+    .replace(/／津波高 /u, "\n津波の高さ: ")
+    .replace(/^震央 /u, "震央地名: ")
+    .replace(/^発生 /u, "地震発生時刻: ")
+    .replace(/^重大度 /u, "重大度: ")
+    .replace(/^配信元 /u, "配信元: ")));
+
+  if (!blocks.length) blocks.push(...report.blocks);
+  return {header, blocks, layout:standardLayout};
+}
+
+function outputFormat(report, mode) {
+  if (mode === "azarashi") return azarashiFormat(report);
+  if (mode === "no-newlines") {
+    const flatten = text => text.replace(/\s*\n\s*/gu, " ").replace(/ {2,}/gu, " ").trim();
+    return {header:flatten(heading(report)), blocks:[flatten(report.blocks.join(" "))].filter(Boolean),
+      layout:{headerSeparator:" ",blockSeparator:" ",markerSeparator:" "}};
+  }
+  return {header:heading(report), blocks:report.blocks, layout:standardLayout};
+}
+
+async function packetize(report, mode = "meshtastic") {
   if (report.data.complete === false) return [];
-  const header = heading(report);
-  const blocks = report.blocks;
-  const all = blocks.length ? header + bodySeparator + blocks.join("\n") : header;
+  const {header, blocks, layout} = outputFormat(report, mode);
+  const all = blocks.length ? header + layout.headerSeparator + blocks.join(layout.blockSeparator) : header;
   if (bytes(all) <= limit) return [all];
   const identity = [report.archive ? null : report.time, report.archive, report.status, report.title, blocks];
   const hash = await crypto.subtle.digest("SHA-256", encoder.encode(JSON.stringify(identity)));
@@ -38,15 +124,15 @@ async function packetize(report) {
     const maxNumber = "9".repeat(digits);
     const marker = "(" + id + " 1/" + maxNumber + ")";
     const continuationMarker = "(" + id + " " + maxNumber + "/" + maxNumber + ")";
-    const firstRoom = limit - bytes(fragmentPrefix(header, marker, true));
-    const continuationRoom = limit - bytes(fragmentPrefix(header, continuationMarker, false));
+    const firstRoom = limit - bytes(fragmentPrefix(header, marker, true, layout));
+    const continuationRoom = limit - bytes(fragmentPrefix(header, continuationMarker, false, layout));
     if (firstRoom < 4 || continuationRoom < 4) throw new Error("見出しが長すぎます");
 
     bodies = [];
     let body = "";
     for (const block of blocks.flatMap(block => splitLongBlock(block, continuationRoom))) {
       const room = bodies.length ? continuationRoom : firstRoom;
-      const next = body ? body + "\n" + block : block;
+      const next = body ? body + layout.blockSeparator + block : block;
       if (bytes(next) <= room) {
         body = next;
       } else if (body) {
@@ -61,7 +147,7 @@ async function packetize(report) {
     bodies.push(body);
   } while (String(bodies.length).length > digits++);
   return bodies.map((body, index) =>
-    fragmentPrefix(header, "(" + id + " " + (index + 1) + "/" + bodies.length + ")", index === 0) + body);
+    fragmentPrefix(header, "(" + id + " " + (index + 1) + "/" + bodies.length + ")", index === 0, layout) + body);
 }
 
 function splitLongBlock(block, room) {
@@ -120,17 +206,11 @@ function renderDevice(id, width, height, packets, report) {
   const thread = element("div","thread");
   thread.tabIndex = 0;
   thread.setAttribute("aria-label", device.querySelector("h2").textContent + "のチャット");
-  const compact = !phone && $("compact").checked;
   const receiveTime = report.received.slice(6, 11);
   for (const packet of packets) {
     const entry = element("div","packet");
     if (phone) entry.append(element("div","meta",previewNode.name + " ・ " + receiveTime));
-    const firstBody = packet.indexOf(bodySeparator);
-    const prefixEnd = packet.startsWith("(") ? 0 : firstBody < 0 ? packet.length : firstBody + bodySeparator.length;
-    const markerEnd = packet.startsWith("(", prefixEnd) ? packet.indexOf("\n", prefixEnd) : -1;
-    const offset = markerEnd < 0 ? prefixEnd : markerEnd + 1;
-    const chatText = compact ? packet.slice(0, offset) + packet.slice(offset).replaceAll("\n", " ") : packet;
-    const bubbleText = (phone ? "" : previewNode.shortName + " " + receiveTime + "\n") + chatText;
+    const bubbleText = (phone ? "" : previewNode.shortName + " " + receiveTime + "\n") + packet;
     entry.append(element("div","bubble",bubbleText));
     thread.append(entry);
   }
@@ -316,7 +396,9 @@ async function render() {
   const requestId = ++renderId;
   if (activeReport < 0) return;
   const report = scenarios[activeReport];
-  const packets = await packetize(report);
+  const mode = $("format").value;
+  const selectedFormat = outputFormat(report, mode);
+  const packets = await packetize(report, mode);
   if (requestId !== renderId) return;
 
   const order = $("reverse");
@@ -331,7 +413,13 @@ async function render() {
       ? "MT44の衛星時刻は配信記録で確認できます" : "MT43は原報の発表時刻をJSTで表示");
     $("receive-note").textContent = "端末画面のノード名と受信時刻は表示例です。受信時刻にはアーカイブの記録時刻を使っています。";
   }
-  $("summary").replaceChildren(element("strong","",heading(report)),
+  const formatNotes = {
+    meshtastic:"従来の簡潔な本文形式です。端末プレビューと送信本文に反映します。",
+    azarashi:"Azarashiの報告見出しと、本文・発表時刻・詳細の並びを参考にした表示です。",
+    "no-newlines":"Meshtastic版の内容を空白でつなぎ、改行を使わずに表示します。"
+  };
+  $("format-note").textContent = formatNotes[mode];
+  $("summary").replaceChildren(element("strong","",selectedFormat.header),
     element("span","",packets.length ? "Mesh " + packets.length + "通 ・ " + packets.map(bytes).join(" / ") + " バイト（各通最大200）"
       : "全ページが揃うまでMesh送信を保留"),
     element("span","",report.manual ? "入力電文 " + report.rx + "件" : report.satellitePages ? "衛星ページ " + report.group : "衛星別の配信記録 " + report.rx + "件"));
@@ -448,7 +536,7 @@ reportList.addEventListener("keydown", event => {
   selectReport(Number(button.dataset.index));
   button.focus();
 });
-$("compact").addEventListener("change", () => render().catch(showError));
+$("format").addEventListener("change", () => render().catch(showError));
 $("reverse").addEventListener("change", () => render().catch(showError));
 $("kind").addEventListener("change", filterReports);
 $("search").addEventListener("input", filterReports);

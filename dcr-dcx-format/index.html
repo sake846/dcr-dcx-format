@@ -39,6 +39,8 @@ main{max-width:1276px;padding:20px 18px 42px;margin:auto}
 .report-row strong{font-size:.94rem;overflow-wrap:anywhere}
 .report-content .controls{gap:0 16px}
 .report-content .controls label{font-size:.9rem}
+.format-control{min-width:min(100%,250px)}
+.format-note{flex-basis:100%;margin:0;color:var(--muted);font-size:.82rem}
 label{display:block;font-weight:650}
 select{display:block;width:100%;font:inherit;color:inherit;margin-top:6px;padding:8px 12px;border:1px solid #93aaa2;border-radius:6px;background:white}
 input{accent-color:var(--teal)}
@@ -133,8 +135,13 @@ ul{padding-left:20px}
 </aside>
 <div class="report-content" id="report-content">
 <div class="controls" role="group" aria-label="画面例の設定">
-<label class="toggle"><input id="compact" type="checkbox"> MUIの本文の改行を省く</label>
+<label class="format-control">表示形式<select id="format">
+<option value="meshtastic">Meshtastic版</option>
+<option value="azarashi">Azarashi準拠版</option>
+<option value="no-newlines">改行無し版</option>
+</select></label>
 <label class="toggle"><input id="reverse" type="checkbox" disabled> 分割片を逆順に表示</label>
+<p class="format-note" id="format-note">従来の簡潔な本文形式です。端末プレビューと送信本文に反映します。</p>
 </div>
 <div id="summary" aria-live="polite"></div>
 <div class="previews" id="previews">
