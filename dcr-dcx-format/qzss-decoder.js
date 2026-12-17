@@ -303,8 +303,8 @@ function weatherEmoji(code) {
     "5":"🌊", "6":"🌊",
     "22":"🌪",
     "23":"🏔",
-    "7":"⚠", "31":"⚠"
-  })[code] || "⚠";
+    "7":"🌧", "31":"🌧"
+  })[code] || "🌧";
 }
 
 function marineEmoji(code) {
