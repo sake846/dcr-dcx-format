@@ -308,7 +308,7 @@ function weatherEmoji(code) {
 }
 
 function marineEmoji(code) {
-  return ({"20":"💨","21":"💨","22":"💨","23":"💨"})[code] || "🌊";
+  return ({"10":"⛄","11":"🌫","20":"💨","21":"💨","22":"💨","23":"🌀"})[code] || "🌊";
 }
 
 function dcrInformationStatus(cat, code) {
