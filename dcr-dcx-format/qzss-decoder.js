@@ -400,7 +400,7 @@ function formatQzss(decoded, received) {
     addInstructions(tsunamiNotificationLines(notes));
     const forecastRegions = unique(data.forecasts.map(item=>label(item.region)));
     if (forecastRegions.length) {
-      const text = forecastRegions.join("・");
+      const text = forecastRegions.join("\n");
       blocks.push(text);
       targetTexts.add(text);
     }
