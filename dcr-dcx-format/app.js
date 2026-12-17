@@ -418,7 +418,7 @@ function splitLongBlock(block, room) {
       size += bytes(char);
       if (size > room) break;
       end += char.length;
-      if (/[・。／　 ]/u.test(char)) boundary = end;
+      if (/[・／　 ]/u.test(char)) boundary = end;
     }
     let cut = boundary || end;
     while (cut > 0 && /^[、。，．・：；？！）」』】〕〉》]/u.test(rest.slice(cut))) {
