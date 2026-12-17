@@ -42,6 +42,7 @@ function issueTime(report) {
 }
 
 const azarashiLayout = {headerSeparator:"\n\n", blockSeparator:"\n\n", markerSeparator:"\n"};
+const azarashiDcrLayout = {headerSeparator:"\n", blockSeparator:"\n\n", markerSeparator:"\n"};
 
 function azarashiLabel(field, lang = "ja") {
   if (!field) return "";
@@ -136,8 +137,7 @@ function azarashiDcrFormat(report) {
     let head = "JMA-DC Report (Northwest Pacific Tsunami) (" + itEn + ") (" + rcEn + ")";
     if (rc === "7") head += "\n*** TRAINING/TEST ***";
     else if (it === "2") head += "\n*** CANCELLATION ***";
-    const header = p([head, potEn + "."]);
-    const blocks = ["Time of Issue: " + azarashiIsoReportTime(data.report_time?.value)];
+    const blocks = [potEn + ".", "Time of Issue: " + azarashiIsoReportTime(data.report_time?.value)];
     for (const f of data.forecasts ?? []) {
       blocks.push(p([
         "Expected Tsunami Arrival Time: " + azarashiIsoArrivalTime(f.arrival),
@@ -145,7 +145,7 @@ function azarashiDcrFormat(report) {
         "Coastal Region: " + azarashiLabel(f.region, "en")
       ]));
     }
-    return {header, blocks, layout:azarashiLayout};
+    return {header:head, blocks, layout:azarashiDcrLayout};
   }
 
   let head = "防災気象情報(" + azarashiLabel(data.disaster_category) + ")(" +
@@ -157,7 +157,7 @@ function azarashiDcrFormat(report) {
   const notices = (data.notifications ?? []).map(n => azarashiLabel(n)).filter(Boolean);
 
   if (cat === 1) {
-    const header = p([head, "緊急地震速報", ...notices]);
+    const lead = p(["緊急地震速報", ...notices]);
     const assumptive = data.depth?.code === "10" && data.magnitude?.code === "10" ? "(仮定震源要素)" : "";
     const details = [
       "震央地名: " + azarashiLabel(data.epicenter),
@@ -172,33 +172,33 @@ function azarashiDcrFormat(report) {
     if (data.long_period_ground_motion_upper?.code && data.long_period_ground_motion_upper.code !== "0")
       details.push("長周期地震動階級(上限): " + azarashiLabel(data.long_period_ground_motion_upper));
     if (data.target_regions?.length) details.push(data.target_regions.map(r => azarashiLabel(r)).join("、"));
-    return {header, blocks:[reportTime, p(details)], layout:azarashiLayout};
+    return {header:head, blocks:[lead, reportTime, p(details)], layout:azarashiDcrLayout};
   }
   if (cat === 2) {
     const occurred = azarashiDayHourMinute(data.occurrence_time, "地震発生時刻(コード番号：%d)");
-    const header = p([head, occurred + "ころ、地震がありました。", ...notices]);
+    const lead = p([occurred + "ころ、地震がありました。", ...notices]);
     const details = [
       "震央地名: " + azarashiLabel(data.epicenter),
       "緯度・経度: " + azarashiLatLon(data.position),
       "深さ: " + azarashiLabel(data.depth),
       "マグニチュード: " + azarashiLabel(data.magnitude)
     ];
-    return {header, blocks:[reportTime, p(details)], layout:azarashiLayout};
+    return {header:head, blocks:[lead, reportTime, p(details)], layout:azarashiDcrLayout};
   }
   if (cat === 3) {
     const occurred = azarashiDayHourMinute(data.occurrence_time, "地震発生時刻(コード番号：%d)");
-    const header = p([head, occurred + "ころ、地震による強い揺れを感じました。"]);
-    const blocks = [reportTime, ...(data.observations ?? []).map(o => p(["震度: " + azarashiLabel(o.intensity), azarashiLabel(o.region)]))];
-    return {header, blocks, layout:azarashiLayout};
+    const lead = occurred + "ころ、地震による強い揺れを感じました。";
+    const blocks = [lead, reportTime, ...(data.observations ?? []).map(o => p(["震度: " + azarashiLabel(o.intensity), azarashiLabel(o.region)]))];
+    return {header:head, blocks, layout:azarashiDcrLayout};
   }
   if (cat === 4) {
-    const header = p([head, "南海トラフ地震に関連する情報が発表されました。"]);
+    const lead = "南海トラフ地震に関連する情報が発表されました。";
     const body = p([reportTime, "地震関連情報: " + azarashiLabel(data.information_serial), report.original || ""]);
-    return {header, blocks:[body], layout:azarashiLayout};
+    return {header:head, blocks:[lead, body], layout:azarashiDcrLayout};
   }
   if (cat === 5) {
-    const header = p([head, azarashiLabel(data.warning) + "を発表しました。", ...notices]);
-    const blocks = [reportTime];
+    const lead = p([azarashiLabel(data.warning) + "を発表しました。", ...notices]);
+    const blocks = [lead, reportTime];
     for (const f of data.forecasts ?? []) {
       const s = f.arrival?.source;
       const ta = f.arrival?.value ? azarashiDayHourMinute(f.arrival) :
@@ -207,19 +207,19 @@ function azarashiDcrFormat(report) {
         azarashiDayHourMinute(f.arrival, "津波到達予想時刻(コード番号：%d)");
       blocks.push(p(["津波到達予想時刻: " + ta, "津波の高さ: " + azarashiLabel(f.height), azarashiLabel(f.region)]));
     }
-    return {header, blocks, layout:azarashiLayout};
+    return {header:head, blocks, layout:azarashiDcrLayout};
   }
   if (cat === 8) {
-    const header = p([head, "火山に関連する情報をお知らせします。"]);
+    const lead = "火山に関連する情報をお知らせします。";
     const details = ["火山名: " + azarashiLabel(data.volcano)];
     const du = Number(data.activity_time_ambiguity?.code ?? 0);
     if (du < 6) details.push("日時: " + azarashiAmbiguousTime(data.activity_time, du));
     details.push("現象: " + azarashiLabel(data.warning));
     const regions = (data.target_regions ?? []).map(r => azarashiLabel(r)).join("、");
-    return {header, blocks:[reportTime, p(details), regions].filter(Boolean), layout:azarashiLayout};
+    return {header:head, blocks:[lead, reportTime, p(details), regions].filter(Boolean), layout:azarashiDcrLayout};
   }
   if (cat === 9) {
-    const header = p([head, "降灰に関連する情報をお知らせします。"]);
+    const lead = "降灰に関連する情報をお知らせします。";
     const summary = p([
       azarashiLabel(data.warning_type),
       "火山名: " + azarashiLabel(data.volcano),
@@ -230,21 +230,21 @@ function azarashiDcrFormat(report) {
       "現象: " + azarashiLabel(f.warning),
       azarashiLabel(f.region)
     ]));
-    return {header, blocks:[reportTime, summary, ...forecasts], layout:azarashiLayout};
+    return {header:head, blocks:[lead, reportTime, summary, ...forecasts], layout:azarashiDcrLayout};
   }
   if (cat === 10) {
-    const header = p([head, "気象に関連する情報をお知らせします。"]);
+    const lead = "気象に関連する情報をお知らせします。";
     const state = azarashiLabel(data.warning_state);
     const warnings = (data.warnings ?? []).map(w => p(["警報等情報要素: " + azarashiLabel(w.warning) + "(" + state + ")", azarashiLabel(w.region)]));
-    return {header, blocks:[reportTime, ...warnings], layout:azarashiLayout};
+    return {header:head, blocks:[lead, reportTime, ...warnings], layout:azarashiDcrLayout};
   }
   if (cat === 11) {
-    const header = p([head, "河川の氾濫に関連する情報をお知らせします。"]);
+    const lead = "河川の氾濫に関連する情報をお知らせします。";
     const levels = (data.warnings ?? []).map(w => p(["警報レベル: " + azarashiLabel(w.warning), azarashiLabel(w.region)]));
-    return {header, blocks:[reportTime, ...levels], layout:azarashiLayout};
+    return {header:head, blocks:[lead, reportTime, ...levels], layout:azarashiDcrLayout};
   }
   if (cat === 12) {
-    const header = p([head, "台風解析・予報情報が発表されました。"]);
+    const lead = "台風解析・予報情報が発表されました。";
     const tn = data.typhoon_number?.value;
     const eh = data.elapsed_hours?.value;
     const cp = data.central_pressure?.value;
@@ -262,12 +262,12 @@ function azarashiDcrFormat(report) {
       "最大風速: " + (mw === 0 ? "不明" : mw >= 15 && mw <= 105 ? mw + "m/s" : "最大風速(コード番号：" + mw + ")"),
       "最大瞬間風速: " + (mg === 0 ? "不明" : mg >= 15 && mg <= 105 ? mg + "m/s" : "最大瞬間風速(コード番号：" + mg + ")")
     ];
-    return {header, blocks:[reportTime, p(details)], layout:azarashiLayout};
+    return {header:head, blocks:[lead, reportTime, p(details)], layout:azarashiDcrLayout};
   }
   if (cat === 14) {
-    const header = p([head, "海上警報が発表されました。"]);
+    const lead = "海上警報が発表されました。";
     const warnings = (data.warnings ?? []).map(w => p(["警報等情報要素: " + azarashiLabel(w.warning), azarashiLabel(w.region)]));
-    return {header, blocks:[reportTime, ...warnings], layout:azarashiLayout};
+    return {header:head, blocks:[lead, reportTime, ...warnings], layout:azarashiDcrLayout};
   }
   return {header:head, blocks:[reportTime, ...report.blocks].filter(Boolean), layout:azarashiLayout};
 }
@@ -346,7 +346,7 @@ async function packetize(report, mode = "meshtastic") {
   if (report.data.complete === false) return [];
   const {header, blocks, layout} = outputFormat(report, mode);
   const all = blocks.length ? header + layout.headerSeparator + blocks.join(layout.blockSeparator) : header;
-  if (mode === "azarashi" || bytes(all) <= limit) return [all];
+  if (bytes(all) <= limit) return [all];
   const identity = [report.archive ? null : report.time, report.archive, report.status, report.title, blocks];
   const hash = await crypto.subtle.digest("SHA-256", encoder.encode(JSON.stringify(identity)));
   const id = Array.from(new Uint8Array(hash).slice(0, 2), part => part.toString(16).padStart(2,"0")).join("").toUpperCase();
@@ -373,7 +373,7 @@ async function packetize(report, mode = "meshtastic") {
       } else {
         const [first, ...rest] = splitLongBlock(block, room);
         bodies.push(first);
-        body = rest.join("");
+        body = rest.join(block.includes("\n") ? "\n" : "");
       }
     }
     bodies.push(body);
@@ -383,6 +383,28 @@ async function packetize(report, mode = "meshtastic") {
 }
 
 function splitLongBlock(block, room) {
+  if (bytes(block) <= room) return [block];
+  if (block.includes("\n")) {
+    const chunks = [];
+    let current = "";
+    for (const line of block.split("\n")) {
+      const next = current ? current + "\n" + line : line;
+      if (bytes(next) <= room) {
+        current = next;
+      } else {
+        if (current) chunks.push(current);
+        if (bytes(line) <= room) {
+          current = line;
+        } else {
+          const lineParts = splitLongBlock(line, room);
+          chunks.push(...lineParts.slice(0, -1));
+          current = lineParts[lineParts.length - 1];
+        }
+      }
+    }
+    if (current) chunks.push(current);
+    return chunks;
+  }
   const parts = [];
   let rest = block;
   while (bytes(rest) > room) {
@@ -393,7 +415,7 @@ function splitLongBlock(block, room) {
       size += bytes(char);
       if (size > room) break;
       end += char.length;
-      if (/[・、。／　 \n]/u.test(char)) boundary = end;
+      if (/[・、。／　 ]/u.test(char)) boundary = end;
     }
     const cut = boundary || end;
     parts.push(rest.slice(0, cut));
@@ -647,13 +669,12 @@ async function render() {
   }
   const formatNotes = {
     meshtastic:"従来の簡潔な本文形式です。端末プレビューと送信本文に反映します。",
-    azarashi:"Azarashiの出力を200バイト分割なしでそのまま表示します。",
+    azarashi:"Azarashiの出力形式をそのまま使い、200バイト上限を超える場合は改行位置で分割します。",
     "no-newlines":"Meshtastic版の内容を空白でつなぎ、改行を使わずに表示します。"
   };
   $("format-note").textContent = formatNotes[mode];
   $("summary").replaceChildren(element("strong","",selectedFormat.header),
-    element("span","",packets.length ? (mode === "azarashi" ? "分割なし ・ " + packets.map(bytes).join(" / ") + " バイト"
-      : "Mesh " + packets.length + "通 ・ " + packets.map(bytes).join(" / ") + " バイト（各通最大200）")
+    element("span","",packets.length ? "Mesh " + packets.length + "通 ・ " + packets.map(bytes).join(" / ") + " バイト（各通最大200）"
       : "全ページが揃うまでMesh送信を保留"),
     element("span","",report.manual ? "入力電文 " + report.rx + "件" : report.satellitePages ? "衛星ページ " + report.group : "衛星別の配信記録 " + report.rx + "件"));
   renderDevice("phone",390,420,shown,report);
