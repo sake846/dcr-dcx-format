@@ -347,6 +347,9 @@ async function packetize(report, mode = "meshtastic") {
   const {header, blocks, layout} = outputFormat(report, mode);
   const all = blocks.length ? header + layout.headerSeparator + blocks.join(layout.blockSeparator) : header;
   if (bytes(all) <= limit) return [all];
+  if (mode === "azarashi") {
+    return splitLongBlock(all, limit).map(chunk => chunk.replace(/^\n+|\n+$/gu, "")).filter(Boolean);
+  }
   const identity = [report.archive ? null : report.time, report.archive, report.status, report.title, blocks];
   const hash = await crypto.subtle.digest("SHA-256", encoder.encode(JSON.stringify(identity)));
   const id = Array.from(new Uint8Array(hash).slice(0, 2), part => part.toString(16).padStart(2,"0")).join("").toUpperCase();
@@ -669,7 +672,7 @@ async function render() {
   }
   const formatNotes = {
     meshtastic:"従来の簡潔な本文形式です。端末プレビューと送信本文に反映します。",
-    azarashi:"Azarashiの出力形式をそのまま使い、200バイト上限を超える場合は改行位置で分割します。",
+    azarashi:"Azarashiの出力をそのまま使い、200バイト上限を超える場合は分割番号なしで改行位置で分割します。",
     "no-newlines":"Meshtastic版の内容を空白でつなぎ、改行を使わずに表示します。"
   };
   $("format-note").textContent = formatNotes[mode];
