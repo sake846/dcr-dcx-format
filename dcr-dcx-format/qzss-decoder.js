@@ -373,7 +373,8 @@ function formatQzss(decoded, received) {
 
   let title = {1:"緊急地震速報",2:"震源情報",3:"震度情報",4:"南海トラフ地震臨時情報",5:"津波情報",8:"火山情報",
     6:"北西太平洋津波情報",9:"降灰予報",10:"気象警報",11:"洪水情報",12:"台風情報",14:"海上警報"}[cat];
-  let status = dcrInformationStatus(cat,data.information_type.code);
+  const itStatus = dcrInformationStatus(cat,data.information_type.code);
+  let status = itStatus;
   if (!title) title="MT43 災害情報（コード "+cat+"）";
   if (cat===5) {
     const cleared = data.warning.code==="2" || status==="取消";
@@ -465,9 +466,7 @@ function formatQzss(decoded, received) {
   if (data.page && label(data.information_serial)) {
     blocks.unshift(label(data.information_serial));
   }
-  if (status && status!=="発表" && !blocks.some(b => b.includes(status)) && !(status==="取消" && blocks.some(b => b.includes("解除")))) {
-    blocks.unshift(status);
-  }
+  if (itStatus && itStatus!=="発表") title+="（"+itStatus+"）";
   return {time,title,status,blocks:unique(blocks),areas};
 }
 
