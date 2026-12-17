@@ -475,7 +475,7 @@ function formatQzss(decoded, received) {
   if (cat===8) blocks.unshift(label(data.volcano)+" "+label(data.warning));
   if (cat===9) {
     blocks.unshift(label(data.warning_type));
-    blocks.push(...groupByLabel(data.forecasts,item=>"🌋 予報 "+label(item.elapsed_time)+"後 "+label(item.warning),"\n","\n"));
+    blocks.push(...groupByLabel(data.forecasts,item=>"🌋 "+label(item.elapsed_time)+"後 "+label(item.warning),"\n","\n"));
   }
   if (data.activity_time?.value) {
     blocks.push(label(data.volcano)+" 活動 "+jst(data.activity_time.value));
