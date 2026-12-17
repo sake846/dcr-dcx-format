@@ -346,11 +346,14 @@ async function packetize(report, mode = "meshtastic") {
   if (report.data.complete === false) return [];
   const {header, blocks, layout} = outputFormat(report, mode);
   const targetSet = new Set(report.targetBlocks ?? []);
+  const instructionSet = new Set(report.instructionBlocks ?? []);
   const isTarget = text => targetSet.has(text) || /^対象 /u.test(text);
+  const isInstruction = text => instructionSet.has(text);
   const joinWithTargetGap = list => list.reduce((acc, b) => {
     if (!acc) return b;
     const prev = acc.split("\n").pop();
-    const sep = mode === "meshtastic" && (isTarget(b) || isTarget(prev)) ? "\n\n" : layout.blockSeparator;
+    const sep = mode === "meshtastic" && (isTarget(b) || isTarget(prev) || (isInstruction(prev) && !isInstruction(b)))
+      ? "\n\n" : layout.blockSeparator;
     return acc + sep + b;
   }, "");
   const all = blocks.length ? header + layout.headerSeparator + joinWithTargetGap(blocks) : header;
@@ -374,25 +377,30 @@ async function packetize(report, mode = "meshtastic") {
     bodies = [];
     let body = "";
     let prevIsTarget = false;
-    const queue = blocks.map(text => ({text, target:isTarget(text)}));
+    let prevIsInstruction = false;
+    const queue = blocks.map(text => ({text, target:isTarget(text), instruction:isInstruction(text)}));
     while (queue.length) {
       const item = queue.shift();
       const room = bodies.length ? continuationRoom : firstRoom;
-      const sep = mode === "meshtastic" && (item.target || prevIsTarget) ? "\n\n" : layout.blockSeparator;
+      const sep = mode === "meshtastic" && (item.target || prevIsTarget || (prevIsInstruction && !item.instruction))
+        ? "\n\n" : layout.blockSeparator;
       const next = body ? body + sep + item.text : item.text;
       if (bytes(next) <= room) {
         body = next;
         prevIsTarget = item.target;
+        prevIsInstruction = item.instruction;
       } else if (body) {
         bodies.push(body);
         body = "";
         prevIsTarget = false;
+        prevIsInstruction = false;
         queue.unshift(item);
       } else {
         const [first, ...rest] = splitLongBlock(item.text, room, item.target);
         bodies.push(first);
         prevIsTarget = false;
-        if (rest.length) queue.unshift({text:rest.join(item.text.includes("\n") ? "\n" : ""), target:item.target});
+        prevIsInstruction = false;
+        if (rest.length) queue.unshift({text:rest.join(item.text.includes("\n") ? "\n" : ""), target:item.target, instruction:item.instruction});
       }
     }
     if (body) bodies.push(body);

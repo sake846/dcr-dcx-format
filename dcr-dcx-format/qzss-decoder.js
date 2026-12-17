@@ -340,7 +340,13 @@ function formatQzss(decoded, received) {
   const {mt,cat,data} = decoded;
   const archive = mt===44;
   const time = jst(archive ? received : data.report_time.value);
-  const blocks = [], areas = [], targetTexts = new Set();
+  const blocks = [], areas = [], targetTexts = new Set(), instructionTexts = new Set();
+  const addInstructions = lines => {
+    for (const text of lines) {
+      blocks.push(text);
+      instructionTexts.add(text);
+    }
+  };
   const regions = unique((data.target_regions??[]).map(label));
   const target = () => {
     if (!regions.length) return;
@@ -358,7 +364,7 @@ function formatQzss(decoded, received) {
     const group = Number(data.country.code)===111 ? ({1:"Lアラート",2:"Jアラート・消防庁",3:"Jアラート・関係省庁",4:"自治体"})[provider] : undefined;
     const state = dcxInformationStatus(data);
     const instruction = data.instruction.content;
-    if (instruction.status!=="unsupported" && !["0","126","136"].includes(instruction.code)) blocks.push(...dcxInstructionLines(data));
+    if (instruction.status!=="unsupported" && !["0","126","136"].includes(instruction.code)) addInstructions(dcxInstructionLines(data));
     if (data.evacuation) blocks.push(data.evacuation.direction.code==="1" ? "追加範囲へ移動" : "追加範囲から離れる");
     if (data.target_area_status) blocks.push("対象範囲は未対応形式です（国コード "+data.target_area_status.country_code+"／配信元コード "+data.target_area_status.provider_code+"）。元電文を確認してください。");
     if (data.specific_settings && !data.specific_settings.refined_ellipse) blocks.push("楕円補正コード "+data.specific_settings.type.code+" は未対応のため、中心座標は基本値です。");
@@ -379,7 +385,7 @@ function formatQzss(decoded, received) {
     ellipse("主範囲中心",data.specific_settings?.refined_ellipse??data.main_ellipse);
     ellipse("追加範囲中心",data.evacuation?.ellipse);
     if (group) blocks.push("配信元 "+group);
-    return {time,title:qzssHazardNames[cat]??"災害情報 コード "+cat,group,status:state.status,blocks:unique(blocks),targetBlocks:[...targetTexts],areas};
+    return {time,title:qzssHazardNames[cat]??"災害情報 コード "+cat,group,status:state.status,blocks:unique(blocks),targetBlocks:[...targetTexts],instructionBlocks:[...instructionTexts],areas};
   }
 
   let title = {1:"緊急地震速報",2:"震源情報",3:"震度情報",4:"南海トラフ地震臨時情報",5:"津波情報",8:"火山情報",
@@ -391,7 +397,7 @@ function formatQzss(decoded, received) {
     const cleared = data.warning.code==="2" || status==="取消";
     if (label(data.warning)) blocks.push(label(data.warning));
     const notes = cleared ? (data.notifications ?? []).filter(item => item.code === "103") : data.notifications;
-    blocks.push(...tsunamiNotificationLines(notes));
+    addInstructions(tsunamiNotificationLines(notes));
     const forecastRegions = unique(data.forecasts.map(item=>label(item.region)));
     if (forecastRegions.length) {
       const text = forecastRegions.join("・");
@@ -435,7 +441,7 @@ function formatQzss(decoded, received) {
         blocks.push(regionalLines(group.code==="0"?"解除海域":group.name,group.regions));
     }
   } else {
-    blocks.push(...notificationLines(data.notifications));
+    addInstructions(notificationLines(data.notifications));
   }
   if (![5,6,14].includes(cat)) target();
   if (cat===1 || cat===2) {
@@ -482,7 +488,7 @@ function formatQzss(decoded, received) {
     blocks.unshift(label(data.information_serial));
   }
   if (itStatus && itStatus!=="発表") title+="（"+itStatus+"）";
-  return {time,title,status,blocks:unique(blocks),targetBlocks:[...targetTexts],areas};
+  return {time,title,status,blocks:unique(blocks),targetBlocks:[...targetTexts],instructionBlocks:[...instructionTexts],areas};
 }
 
 function l1sText(hex) {
