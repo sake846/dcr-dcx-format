@@ -420,7 +420,13 @@ function splitLongBlock(block, room) {
       end += char.length;
       if (/[・。／　 ]/u.test(char)) boundary = end;
     }
-    const cut = boundary || end;
+    let cut = boundary || end;
+    while (cut > 0 && /^[、。，．・：；？！）」』】〕〉》]/u.test(rest.slice(cut))) {
+      const chars = Array.from(rest.slice(0, cut));
+      if (chars.length <= 1) break;
+      chars.pop();
+      cut = chars.join("").length;
+    }
     parts.push(rest.slice(0, cut));
     rest = rest.slice(cut);
   }
