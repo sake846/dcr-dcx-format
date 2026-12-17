@@ -563,7 +563,8 @@ function selectReport(index) {
 }
 
 const parameterNames = {
-  version:"電文バージョン", report_time:"発表時刻", report_classification:"通報区分", information_type:"情報形態",
+  version:"バージョン (Vn)", report_time:"発表時刻 (At)", report_classification:"通報区分 (Rc)",
+  disaster_category:"災害種別 (Dc)", information_type:"情報タイプ (It)",
   message_type:"メッセージ種別", country:"国・地域", provider:"配信機関", severity:"重大度", duration:"継続時間",
   hazard:"災害", type:"種別", category:"分類", definition:"定義", onset:"発生見込み", occurrence_time:"発生時刻",
   instruction:"行動指示", library:"指示ライブラリ", library_version:"ライブラリ版", content:"文言",
@@ -618,16 +619,50 @@ function sourceWording(report) {
   ].filter(Boolean);
 }
 
+function renderParamSection(rows, title) {
+  if (!rows.length) return [];
+  const head = element("tr", "param-group");
+  const th = element("th", "", title);
+  th.colSpan = 3;
+  th.scope = "colgroup";
+  head.append(th);
+  return [head, ...rows.map(values => {
+    const row = element("tr");
+    row.append(...values.map(value => element("td", "", value)));
+    return row;
+  })];
+}
+
 function renderOriginal(report) {
   const words = sourceWording(report);
   $("original-text").replaceChildren(...(words.length
     ? words.map(text => element("blockquote", "original-text", text))
     : [element("p", "", "この電文には独立した本文・指示文がありません。通報内容は下のパラメータで確認できます。")]));
-  $("parameters").replaceChildren(...parameterRows(report.data).map(values => {
-    const row = element("tr");
-    row.append(...values.map(value => element("td", "", value)));
-    return row;
-  }));
+  let rows;
+  if (!report.archive) {
+    const commonKeys = ["report_classification", "disaster_category", "information_type", "report_time"];
+    const commonData = {};
+    const bodyData = {};
+    for (const key of commonKeys) {
+      if (key in report.data) commonData[key] = report.data[key];
+    }
+    for (const [key, value] of Object.entries(report.data)) {
+      if (!commonKeys.includes(key) && key !== "version") bodyData[key] = value;
+    }
+    if ("version" in report.data) bodyData.version = report.data.version;
+    const dcName = report.data.disaster_category?.labels?.ja || report.title;
+    rows = [
+      ...renderParamSection(parameterRows(commonData), "1. DCR (MT43) 共通ヘッダ"),
+      ...renderParamSection(parameterRows(bodyData), "2. 災害種別項目（" + dcName + "）")
+    ];
+  } else {
+    rows = parameterRows(report.data).map(values => {
+      const row = element("tr");
+      row.append(...values.map(value => element("td", "", value)));
+      return row;
+    });
+  }
+  $("parameters").replaceChildren(...rows);
   $("raw-note").textContent = report.manual
     ? "入力された生データを受信時刻の例とともに表示しています。受信時刻は現在時刻で補っています。"
     : report.satellitePages
