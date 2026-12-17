@@ -490,7 +490,7 @@ function formatQzss(decoded, received) {
         }
       } else if (cat===11) {
         for (const group of warningRegionGroups(data.warnings))
-          blocks.push(regionalLines(group.code==="1"?"解除対象":group.name,group.regions));
+          blocks.push(regionalLines("🌊 "+(group.code==="1"?"解除対象":group.name),group.regions));
       } else {
         for (const group of warningRegionGroups(data.warnings))
           blocks.push(regionalLines(group.name,group.regions));
