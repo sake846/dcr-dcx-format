@@ -432,8 +432,10 @@ function formatQzss(decoded, received) {
     const forecast = item => "🌊 到達予想 "+(item.arrival.value ? jst(item.arrival.value).slice(6) : "時刻不明")+"／津波高 "+label(item.height);
     blocks.push(...groupByLabel(data.forecasts,forecast,"\n","\n"));
   } else if (cat===12) {
-    if (status==="取消") blocks.push("解除");
-    else {
+    if (status==="取消") {
+      title += "（解除）";
+      blocks.push("解除");
+    } else {
       if (data.typhoon_number.value) blocks.push("🌀 台風第"+String(data.typhoon_number.value).padStart(2,"0")+"号");
       if (data.reference_time.value) blocks.push("基準時刻 "+jst(data.reference_time.value)+"（"+label(data.reference_time_type)+"）");
       if (data.elapsed_hours.value) blocks.push("情報は基準時刻から"+data.elapsed_hours.value+"時間後");
@@ -448,6 +450,7 @@ function formatQzss(decoded, received) {
     const cleared = data.warnings.length>0 && data.warnings.every(item=>item.warning.code==="0");
     if (cleared) {
       status="解除";
+      title += "（解除）";
       for (const group of warningRegionGroups(data.warnings))
         blocks.push(regionalLines("🌊 解除海域",group.regions));
     } else {
@@ -482,7 +485,7 @@ function formatQzss(decoded, received) {
   if (data.position && cat!==12) centre("震央座標",data.position.value.latitude,data.position.value.longitude);
   if (cat===8) blocks.unshift("🌋 "+label(data.volcano)+" "+label(data.warning));
   if (cat===9) {
-    blocks.unshift(label(data.warning_type));
+    if (label(data.warning_type)) title+="（"+label(data.warning_type)+"）";
     blocks.push(...groupByLabel(data.forecasts,item=>"🌋 "+label(item.elapsed_time)+"後 "+label(item.warning),"\n","\n"));
   }
   if (data.activity_time?.value) {
@@ -504,12 +507,14 @@ function formatQzss(decoded, received) {
           blocks.push(regionalLines(group.name,group.regions));
       }
     }
+    if (cat===10 && data.warning_state?.code==="2") title+="（解除）";
+    if (cat===11 && data.warnings.length && data.warnings.every(item=>item.warning.code==="1")) title+="（解除）";
   }
   if (data.unsupported_payload) blocks.push(data.unsupported_payload.note);
   if (data.page && label(data.information_serial)) {
-    blocks.unshift(label(data.information_serial));
+    title+="（"+label(data.information_serial)+"）";
   }
-  if (itStatus && itStatus!=="発表") title+="（"+itStatus+"）";
+  if (itStatus && itStatus!=="発表" && !(itStatus==="取消" && title.includes("（解除）"))) title+="（"+itStatus+"）";
   return {time,title,status,blocks:unique(blocks),targetBlocks:[...targetTexts],instructionBlocks:[...instructionTexts],gapBeforeBlocks:[...gapBeforeTexts],areas};
 }
 
@@ -540,7 +545,7 @@ function assembleNankai(reports) {
     // Join the bytes before UTF-8 decoding because page boundaries can split a code point.
     const hex = complete ? byPage.map(report => report.data.page.content_hex).join("").replace(/(?:00|ff)+$/iu, "") : "";
     const original = new TextDecoder("utf-8", {fatal:true}).decode(l1sText(hex)).trimEnd();
-    const blocks = [label(common.information_serial), ...original.split(/\r?\n/u).map(text => text.trim())].filter(Boolean);
+    const blocks = original.split(/\r?\n/u).map(text => text.trim()).filter(Boolean);
     const packets = entries.flatMap(report => report.packets.map(packet => [...packet, report.data.page.number]))
       .sort((a, b) => a[0].localeCompare(b[0]) || a[1].localeCompare(b[1]));
     return {...first,
