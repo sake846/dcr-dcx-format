@@ -459,7 +459,9 @@ function formatQzss(decoded, received) {
     const upper = label(data.intensity_upper);
     const lowerText = lower.startsWith("震度") ? "震度 "+lower.slice(2) : lower;
     const upperShort = upper.replace(/^震度/u, "");
-    const intensityRange = !upper ? lowerText : upper.startsWith("〜") ? lowerText + upper : lowerText + "〜" + upperShort;
+    const intensityRange = !upper ? lowerText
+      : data.intensity_upper?.code === "11" || upper === "〜程度以上" ? lowerText + "以上"
+      : upper.startsWith("〜") ? lowerText + upper : lowerText + "〜" + upperShort;
     const lpgm = label(data.long_period_ground_motion_lower);
     blocks.push(intensityRange);
     if (data.long_period_ground_motion_lower?.code !== "0" && lpgm && lpgm !== "該当情報なし") blocks.push(lpgm);
