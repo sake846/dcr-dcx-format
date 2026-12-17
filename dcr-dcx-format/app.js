@@ -365,21 +365,24 @@ async function packetize(report, mode = "meshtastic") {
 
     bodies = [];
     let body = "";
-    for (const block of blocks.flatMap(block => splitLongBlock(block, continuationRoom))) {
+    const queue = blocks.slice();
+    while (queue.length) {
+      const block = queue.shift();
       const room = bodies.length ? continuationRoom : firstRoom;
       const next = body ? body + layout.blockSeparator + block : block;
       if (bytes(next) <= room) {
         body = next;
       } else if (body) {
         bodies.push(body);
-        body = block;
+        body = "";
+        queue.unshift(block);
       } else {
         const [first, ...rest] = splitLongBlock(block, room);
         bodies.push(first);
-        body = rest.join(block.includes("\n") ? "\n" : "");
+        if (rest.length) queue.unshift(rest.join(block.includes("\n") ? "\n" : ""));
       }
     }
-    bodies.push(body);
+    if (body) bodies.push(body);
   } while (String(bodies.length).length > digits++);
   return bodies.map((body, index) =>
     fragmentPrefix(header, "(" + id + " " + (index + 1) + "/" + bodies.length + ")", index === 0, layout) + body);
