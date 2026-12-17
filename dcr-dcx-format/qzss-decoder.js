@@ -382,7 +382,7 @@ function formatQzss(decoded, received) {
       if (severity) blocks.push("重大度 "+severity);
     }
     if (data.onset.value) blocks.push("発生見込み "+jst(data.onset.value));
-    const duration = ["","6時間未満","6時間以上12時間未満","12時間以上24時間未満"][Number(data.duration.code)];
+    const duration = ["","6時間未満","6時間〜12時間","12時間〜24時間"][Number(data.duration.code)];
     if (duration) blocks.push("継続見込み "+duration);
     function ellipse(name, item) {
       if (!item) return;
