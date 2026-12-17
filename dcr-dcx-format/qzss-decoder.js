@@ -420,7 +420,7 @@ function formatQzss(decoded, received) {
       targetTexts.add(text);
     }
     if (!cleared) {
-      const forecast = item => "到達予想 "+(jst(item.arrival.value).slice(6)||"不明")+"／津波高 "+label(item.height);
+      const forecast = item => "🌊 到達予想 "+(jst(item.arrival.value).slice(6)||"不明")+"／津波高 "+label(item.height);
       const descriptions = groupByLabel(data.forecasts,forecast);
       blocks.push(...(descriptions.length===1 ? [forecast(data.forecasts[0])+"（全対象）"] : descriptions));
     }
@@ -433,7 +433,7 @@ function formatQzss(decoded, received) {
   } else if (cat===12) {
     if (status==="取消") blocks.push("解除");
     else {
-      if (data.typhoon_number.value) blocks.push("台風第"+String(data.typhoon_number.value).padStart(2,"0")+"号");
+      if (data.typhoon_number.value) blocks.push("🌀 台風第"+String(data.typhoon_number.value).padStart(2,"0")+"号");
       if (data.reference_time.value) blocks.push("基準時刻 "+jst(data.reference_time.value)+"（"+label(data.reference_time_type)+"）");
       if (data.elapsed_hours.value) blocks.push("情報は基準時刻から"+data.elapsed_hours.value+"時間後");
       if (data.scale_category.code!=="0") blocks.push("大きさ "+label(data.scale_category));
@@ -479,7 +479,7 @@ function formatQzss(decoded, received) {
     if (cat===3) gapBeforeTexts.add(occText);
   }
   if (data.position && cat!==12) centre("震央座標",data.position.value.latitude,data.position.value.longitude);
-  if (cat===8) blocks.unshift(label(data.volcano)+" "+label(data.warning));
+  if (cat===8) blocks.unshift("🌋 "+label(data.volcano)+" "+label(data.warning));
   if (cat===9) {
     blocks.unshift(label(data.warning_type));
     blocks.push(...groupByLabel(data.forecasts,item=>"🌋 "+label(item.elapsed_time)+"後 "+label(item.warning),"\n","\n"));
