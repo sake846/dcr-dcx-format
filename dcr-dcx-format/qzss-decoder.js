@@ -457,7 +457,8 @@ function formatQzss(decoded, received) {
   if (cat===1) {
     const lower = label(data.intensity_lower);
     const upper = label(data.intensity_upper);
-    const intensityRange = !upper ? lower : upper.startsWith("〜") ? lower + upper : lower + "〜" + upper;
+    const upperShort = upper.replace(/^震度/u, "");
+    const intensityRange = !upper ? lower : upper.startsWith("〜") ? lower + upper : lower + "〜" + upperShort;
     blocks.push("予想 "+intensityRange,"予想 "+label(data.long_period_ground_motion_lower));
   }
   if (data.observations) blocks.push(...groupByLabel(data.observations,item=>"震度"+label(item.intensity)));
