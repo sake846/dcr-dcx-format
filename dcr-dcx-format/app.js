@@ -345,7 +345,14 @@ function outputFormat(report, mode) {
 async function packetize(report, mode = "meshtastic") {
   if (report.data.complete === false) return [];
   const {header, blocks, layout} = outputFormat(report, mode);
-  const all = blocks.length ? header + layout.headerSeparator + blocks.join(layout.blockSeparator) : header;
+  const isTarget = text => /^対象 /u.test(text);
+  const joinWithTargetGap = list => list.reduce((acc, b) => {
+    if (!acc) return b;
+    const prev = acc.split("\n").pop();
+    const sep = mode === "meshtastic" && (isTarget(b) || isTarget(prev)) ? "\n\n" : layout.blockSeparator;
+    return acc + sep + b;
+  }, "");
+  const all = blocks.length ? header + layout.headerSeparator + joinWithTargetGap(blocks) : header;
   if (bytes(all) <= limit) return [all];
   if (mode === "azarashi") {
     return splitLongBlock(all, limit).map(chunk => chunk.replace(/^\n+|\n+$/gu, "")).filter(Boolean);
@@ -365,21 +372,26 @@ async function packetize(report, mode = "meshtastic") {
 
     bodies = [];
     let body = "";
-    const queue = blocks.slice();
+    let prevIsTarget = false;
+    const queue = blocks.map(text => ({text, target:isTarget(text)}));
     while (queue.length) {
-      const block = queue.shift();
+      const item = queue.shift();
       const room = bodies.length ? continuationRoom : firstRoom;
-      const next = body ? body + layout.blockSeparator + block : block;
+      const sep = mode === "meshtastic" && (item.target || prevIsTarget) ? "\n\n" : layout.blockSeparator;
+      const next = body ? body + sep + item.text : item.text;
       if (bytes(next) <= room) {
         body = next;
+        prevIsTarget = item.target;
       } else if (body) {
         bodies.push(body);
         body = "";
-        queue.unshift(block);
+        prevIsTarget = false;
+        queue.unshift(item);
       } else {
-        const [first, ...rest] = splitLongBlock(block, room);
+        const [first, ...rest] = splitLongBlock(item.text, room);
         bodies.push(first);
-        if (rest.length) queue.unshift(rest.join(block.includes("\n") ? "\n" : ""));
+        prevIsTarget = false;
+        if (rest.length) queue.unshift({text:rest.join(item.text.includes("\n") ? "\n" : ""), target:item.target});
       }
     }
     if (body) bodies.push(body);
