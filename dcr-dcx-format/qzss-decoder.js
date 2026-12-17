@@ -297,7 +297,7 @@ function regionalLines(heading, regions) {
 
 function weatherEmoji(code) {
   return ({
-    "1":"🌨", "4":"🌨",
+    "1":"⛄", "4":"⛄",
     "2":"🌧", "21":"🌧",
     "3":"💨",
     "5":"🌊", "6":"🌊",
