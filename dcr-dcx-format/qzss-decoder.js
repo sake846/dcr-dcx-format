@@ -452,14 +452,17 @@ function formatQzss(decoded, received) {
   }
   if (![5,6,14].includes(cat)) target();
   if (cat===1 || cat===2) {
-    blocks.push("震央 "+label(data.epicenter),"M"+label(data.magnitude)+"／深さ "+label(data.depth));
+    blocks.push("震央 "+label(data.epicenter),"規模 M"+label(data.magnitude)+" / 深さ "+label(data.depth));
   }
   if (cat===1) {
     const lower = label(data.intensity_lower);
     const upper = label(data.intensity_upper);
+    const lowerText = lower.startsWith("震度") ? "震度 "+lower.slice(2) : lower;
     const upperShort = upper.replace(/^震度/u, "");
-    const intensityRange = !upper ? lower : upper.startsWith("〜") ? lower + upper : lower + "〜" + upperShort;
-    blocks.push("予想 "+intensityRange,"予想 "+label(data.long_period_ground_motion_lower));
+    const intensityRange = !upper ? lowerText : upper.startsWith("〜") ? lowerText + upper : lowerText + "〜" + upperShort;
+    const lpgm = label(data.long_period_ground_motion_lower);
+    blocks.push(intensityRange);
+    if (data.long_period_ground_motion_lower?.code !== "0" && lpgm && lpgm !== "該当情報なし") blocks.push("予想 "+lpgm);
   }
   if (data.observations) blocks.push(...groupByLabel(data.observations,item=>"震度"+label(item.intensity)));
   if (data.occurrence_time?.value) blocks.push("発生 "+jst(data.occurrence_time.value));
