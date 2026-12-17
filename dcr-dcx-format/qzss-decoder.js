@@ -403,7 +403,7 @@ function formatQzss(decoded, received) {
     return {time,title:qzssHazardNames[cat]??"災害情報 コード "+cat,group,status:state.status,blocks:unique(blocks),targetBlocks:[...targetTexts],instructionBlocks:[...instructionTexts],areas};
   }
 
-  let title = {1:"緊急地震速報",2:"地震情報(震源)",3:"地震情報(震度)",4:"南海トラフ地震臨時情報",5:"津波情報",8:"火山情報",
+  let title = {1:"緊急地震速報",2:"地震情報（震源）",3:"地震情報（震度）",4:"南海トラフ地震臨時情報",5:"津波情報",8:"火山情報",
     6:"北西太平洋津波情報",9:"降灰予報",10:"気象警報",11:"洪水情報",12:"台風情報",14:"海上警報"}[cat];
   const itStatus = dcrInformationStatus(cat,data.information_type.code);
   let status = itStatus;
