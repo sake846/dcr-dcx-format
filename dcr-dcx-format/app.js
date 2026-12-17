@@ -442,7 +442,7 @@ function splitLongBlock(block, room, allowNakaguro = false) {
     if (current) chunks.push(current);
     return chunks;
   }
-  const boundaryPattern = allowNakaguro || /^(対象 |震度|予報 |📍 )/u.test(block) ? /[・／　 ]/u : /[／　 ]/u;
+  const boundaryPattern = allowNakaguro || /^(対象 |震度|予報 )/u.test(block) ? /[・／　 ]/u : /[／　 ]/u;
   const parts = [];
   let rest = block;
   while (bytes(rest) > room) {

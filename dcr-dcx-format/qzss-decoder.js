@@ -271,14 +271,14 @@ function decodeQzss(hex, received) {
   return {mt,key,...(mt===43 ? decodeDcr(bits,received) : decodeDcx(bits,received))};
 }
 
-function groupByLabel(items, key, sep = " ") {
+function groupByLabel(items, key, sep = " ", regionSep = "・") {
   const groups = new Map();
   for (const item of items) {
     const name = key(item);
     if (!groups.has(name)) groups.set(name,new Set());
     groups.get(name).add(label(item.region));
   }
-  return Array.from(groups,([title,regions])=>title+sep+Array.from(regions).join("・"));
+  return Array.from(groups,([title,regions])=>title+sep+Array.from(regions).join(regionSep));
 }
 
 function warningRegionGroups(items) {
@@ -467,10 +467,10 @@ function formatQzss(decoded, received) {
   if (cat===8) blocks.unshift(label(data.volcano)+" "+label(data.warning));
   if (cat===9) {
     blocks.unshift(label(data.warning_type));
-    blocks.push(...groupByLabel(data.forecasts,item=>"⏳ 予報 "+label(item.elapsed_time)+"後 "+label(item.warning),"\n📍 "));
+    blocks.push(...groupByLabel(data.forecasts,item=>"⏳ 予報 "+label(item.elapsed_time)+"後 "+label(item.warning),"\n","\n"));
   }
   if (data.activity_time?.value) {
-    blocks.push((cat===9 ? "🌋 " : "")+label(data.volcano)+" 活動 "+jst(data.activity_time.value));
+    blocks.push(label(data.volcano)+" 活動 "+jst(data.activity_time.value));
   }
   if (data.warnings) {
     if (cat!==14) {
