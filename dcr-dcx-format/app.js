@@ -350,13 +350,22 @@ async function packetize(report, mode = "meshtastic") {
   const gapBeforeSet = new Set(report.gapBeforeBlocks ?? []);
   const isTarget = text => targetSet.has(text) || /^対象 /u.test(text);
   const isInstruction = text => instructionSet.has(text);
-  const joinWithTargetGap = list => list.reduce((acc, b) => {
-    if (!acc) return b;
-    const prev = acc.split("\n").pop();
-    const sep = mode === "meshtastic" && (isTarget(b) || isTarget(prev) || gapBeforeSet.has(b) || (isInstruction(prev) && !isInstruction(b)))
-      ? "\n\n" : layout.blockSeparator;
-    return acc + sep + b;
-  }, "");
+  const joinWithTargetGap = list => {
+    let acc = "", prevTarget = false, prevInstr = false;
+    for (const b of list) {
+      const t = isTarget(b), ins = isInstruction(b);
+      if (acc) {
+        const sep = mode === "meshtastic" && (t || prevTarget || gapBeforeSet.has(b) || (prevInstr && !ins))
+          ? "\n\n" : layout.blockSeparator;
+        acc += sep + b;
+      } else {
+        acc = b;
+      }
+      prevTarget = t;
+      prevInstr = ins;
+    }
+    return acc;
+  };
   const all = blocks.length ? header + layout.headerSeparator + joinWithTargetGap(blocks) : header;
   if (bytes(all) <= limit) return [all];
   if (mode === "azarashi") {
