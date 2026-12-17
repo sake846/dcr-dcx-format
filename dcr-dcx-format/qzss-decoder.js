@@ -296,7 +296,15 @@ function regionalLines(heading, regions) {
 }
 
 function weatherEmoji(code) {
-  return ({"1":"💨","3":"💨","22":"🌪","5":"🌊","6":"🌊"})[code] || "🌧";
+  return ({
+    "1":"🌨", "4":"🌨",
+    "2":"🌧", "21":"🌧",
+    "3":"💨",
+    "5":"🌊", "6":"🌊",
+    "22":"🌪",
+    "23":"🏔",
+    "7":"⚠", "31":"⚠"
+  })[code] || "⚠";
 }
 
 function marineEmoji(code) {
