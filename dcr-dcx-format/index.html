@@ -8,67 +8,99 @@
 <meta name="description" content="QZSS L1S災危通報の試験アーカイブと、受信したMT43・MT44電文をMeshtasticチャット画面で確認する技術検証用プレビューです。">
 <title>Meshtastic 向け QZSS 災危通報チャットプレビュー（技術検証用）</title>
 <style>
-:root{color-scheme:light;--ink:#142c29;--muted:#506964;--line:#cfddd7;--teal:#096450;--paper:#f3f7f4;font-family:system-ui,"Yu Gothic UI",Meiryo,sans-serif}
-*{box-sizing:border-box}
-body{margin:0;background:var(--paper);color:var(--ink)}
-header.hero{background:#123d36;color:white;padding:30px max(18px,calc((100vw - 1240px)/2));border-bottom:4px solid #79d6b2}
-.hero p{margin:0;color:#c9e7dc}
-h1{font-size:clamp(1.55rem,3.3vw,2.6rem);margin:8px 0;font-weight:760;letter-spacing:.02em}
-h2{margin:0;font-size:1.15rem}
-main{max-width:1276px;padding:20px 18px 42px;margin:auto}
-.control,.details{background:white;border:1px solid var(--line);border-radius:12px;padding:16px 20px}
-.controls{display:flex;flex-wrap:wrap;align-items:end;gap:15px 24px}
-.report-layout{display:grid;grid-template-columns:minmax(240px,290px) minmax(0,1fr);gap:18px;align-items:start}
-.report-browser{position:sticky;top:12px;min-width:0;max-height:calc(100vh - 24px);overflow:auto}
+:root{
+  color-scheme:light;
+  --bg:#f4f6f9;
+  --surface:#ffffff;
+  --surface-subtle:#f8fafc;
+  --border:#dce2ec;
+  --border-strong:#c3cede;
+  --ink:#1a2433;
+  --muted:#52627a;
+  --primary:#1d4ed8;
+  --primary-hover:#1e40af;
+  --primary-soft:#eff6ff;
+  --info-bg:#eef5ff;
+  --info-border:#bfdbfe;
+  --info-text:#1e3a5f;
+  --danger:#b91c1c;
+  --radius:10px;
+  --radius-sm:6px;
+  --shadow:0 1px 3px rgba(15,23,42,.06),0 1px 2px rgba(15,23,42,.04);
+  --font-sans:"Hiragino Kaku Gothic ProN","Yu Gothic UI","Meiryo",system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  --font-mono:ui-monospace,"Cascadia Mono","SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace;
+}
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:var(--font-sans);font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased}
+.container{max-width:1320px;margin:0 auto;padding:0 20px}
+/* Header */
+.site-header{background:var(--surface);border-bottom:1px solid var(--border);padding:18px 0}
+.header-inner{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.title-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.site-header h1{margin:0;font-size:1.35rem;font-weight:700;letter-spacing:-0.01em}
+.badge{display:inline-block;padding:2px 10px;font-size:.75rem;font-weight:600;color:var(--primary);background:var(--primary-soft);border:1px solid #bfdbfe;border-radius:999px}
+.subtitle{margin:4px 0 0;font-size:.88rem;color:var(--muted)}
+.header-links{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.btn-ghost{display:inline-flex;align-items:center;padding:8px 14px;font-size:.86rem;font-weight:600;color:var(--ink);background:var(--surface-subtle);border:1px solid var(--border-strong);border-radius:var(--radius-sm);text-decoration:none;transition:background .15s ease,border-color .15s ease}
+.btn-ghost:hover{background:#edf2f7;border-color:#94a3b8}
+/* Notice banner */
+.notice-banner{margin:18px 0 16px;padding:12px 16px;background:var(--info-bg);border:1px solid var(--info-border);border-radius:var(--radius);color:var(--info-text);font-size:.87rem}
+/* Layout & Cards */
+h2{margin:0;font-size:1.02rem;font-weight:700}
+main.container{padding-bottom:36px}
+.control,.details,.device{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px 20px;box-shadow:var(--shadow)}
+.controls{display:flex;flex-wrap:wrap;align-items:end;gap:12px 20px;margin-bottom:16px}
+.report-layout{display:grid;grid-template-columns:minmax(260px,310px) minmax(0,1fr);gap:20px;align-items:start}
+.report-browser{position:sticky;top:16px;min-width:0;max-height:calc(100vh - 32px);overflow:auto}
 .report-content{min-width:0}
-#result-count{margin:8px 0;color:var(--muted);font-size:.9rem}
-.raw-form{display:grid;gap:8px;margin:14px 0;padding:12px;border:1px solid var(--line);border-radius:8px;background:#f9fcfa}
-.raw-form label{font-size:.94rem}
-.raw-form p{margin:0;color:var(--muted);font-size:.82rem}
-.raw-form textarea{width:100%;min-height:92px;resize:vertical;padding:8px;border:1px solid #93aaa2;border-radius:6px;font:12px/1.5 ui-monospace,Consolas,monospace}
-.raw-form button{justify-self:start;padding:7px 12px;border:0;border-radius:6px;background:var(--teal);color:#fff;font:inherit;font-weight:650;cursor:pointer}
-.raw-form button:hover{background:#064d3e}
-.raw-form .raw-error{min-height:1.25em;color:#a32525}
-#reports{list-style:none;margin:0;padding:0;max-height:clamp(12rem,calc(100vh - 262px),42rem);overflow:auto;border:1px solid var(--line);border-radius:8px}
-#reports li+li{border-top:1px solid var(--line)}
-.report-row{display:grid;gap:3px;width:100%;border:0;border-left:3px solid transparent;background:white;padding:9px 10px;text-align:left;font:inherit;color:var(--ink);cursor:pointer}
-.report-row:hover{background:#f3f8f5}
-.report-row[aria-current=true]{background:#e0f1e9;border-left-color:var(--teal)}
+#result-count{margin:10px 0 8px;color:var(--muted);font-size:.84rem;font-weight:600}
+.raw-form{display:grid;gap:8px;margin:14px 0;padding:12px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface-subtle)}
+.raw-form label{font-size:.85rem}
+.raw-form p{margin:0;color:var(--muted);font-size:.79rem}
+.raw-form textarea{width:100%;min-height:88px;resize:vertical;padding:8px 10px;border:1px solid var(--border-strong);border-radius:var(--radius-sm);background:var(--surface);color:var(--ink);font:12px/1.5 var(--font-mono);transition:border-color .15s ease,box-shadow .15s ease}
+.raw-form button{justify-self:start;padding:7px 14px;border:0;border-radius:var(--radius-sm);background:var(--primary);color:#fff;font:inherit;font-size:.84rem;font-weight:600;cursor:pointer;transition:background .15s ease}
+.raw-form button:hover{background:var(--primary-hover)}
+.raw-form .raw-error{min-height:1.25em;color:var(--danger);font-size:.8rem}
+#reports{list-style:none;margin:0;padding:0;max-height:clamp(12rem,calc(100vh - 280px),40rem);overflow:auto;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface)}
+#reports li+li{border-top:1px solid var(--border)}
+.report-row{display:grid;gap:3px;width:100%;border:0;border-left:3px solid transparent;background:var(--surface);padding:9px 11px;text-align:left;font:inherit;color:var(--ink);cursor:pointer;transition:background .12s ease}
+.report-row:hover{background:var(--surface-subtle)}
+.report-row[aria-current=true]{background:var(--primary-soft);border-left-color:var(--primary)}
 .report-row:focus-visible{outline-offset:-3px}
-.report-row span{font-size:.82rem;color:var(--muted);overflow-wrap:anywhere}
-.report-row strong{font-size:.94rem;overflow-wrap:anywhere}
-.report-content .controls{gap:0 16px}
-.report-content .controls label{font-size:.9rem}
+.report-row span{font-size:.79rem;color:var(--muted);overflow-wrap:anywhere}
+.report-row strong{font-size:.9rem;font-weight:650;overflow-wrap:anywhere}
+.report-content .controls label{font-size:.84rem}
 .format-control{min-width:min(100%,250px)}
 .format-note{flex-basis:100%;margin:0;color:var(--muted);font-size:.82rem}
-label{display:block;font-weight:650}
-select{display:block;width:100%;font:inherit;color:inherit;margin-top:6px;padding:8px 12px;border:1px solid #93aaa2;border-radius:6px;background:white}
-input{accent-color:var(--teal)}
-.toggle{padding:9px 0}
-#source,.coverage{margin:12px 0 0;color:var(--muted)}
-.coverage{margin:6px 0 0;font-size:.85rem}
-.filters{display:grid;gap:8px;margin-top:12px}
-input[type=search]{display:block;width:100%;font:inherit;margin-top:6px;padding:8px 12px;border:1px solid #93aaa2;border-radius:6px;background:white}
+label{display:block;font-weight:600;font-size:.84rem}
+select,input[type=search]{display:block;width:100%;font:inherit;font-size:.88rem;color:var(--ink);margin-top:5px;padding:8px 10px;border:1px solid var(--border-strong);border-radius:var(--radius-sm);background:var(--surface);transition:border-color .15s ease,box-shadow .15s ease}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px rgba(29,78,216,.14)}
+input[type=checkbox]{accent-color:var(--primary)}
+.toggle{display:inline-flex;align-items:center;gap:7px;padding:9px 0;cursor:pointer}
+.toggle input[type=checkbox]{margin:0;width:15px;height:15px}
+#source,.coverage{margin:10px 0 0;color:var(--muted);font-size:.84rem}
+.coverage{margin:6px 0 0;font-size:.82rem}
+.filters{display:grid;gap:10px;margin-top:12px}
 [hidden]{display:none!important}
-#repetitions{overflow:auto;max-height:24rem;margin-top:12px}
-table{border-collapse:collapse;width:100%;font-size:.88rem}
-td,th{padding:6px 8px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
-th{position:sticky;top:0;background:var(--paper)}
-#repetitions td:last-child{font-family:monospace}
-a{color:var(--teal);text-underline-offset:.18em}
-#summary{margin:16px 0 12px;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}
-#summary strong{font-size:1.15rem;white-space:pre-line}
-#summary span{color:var(--muted);font-size:.9rem}
+#repetitions{overflow:auto;max-height:24rem;margin-top:12px;border:1px solid var(--border);border-radius:var(--radius-sm)}
+table{border-collapse:collapse;width:100%;font-size:.85rem}
+td,th{padding:7px 10px;text-align:left;border-bottom:1px solid var(--border);white-space:nowrap}
+th{position:sticky;top:0;background:var(--surface-subtle);color:var(--muted);font-weight:700}
+#repetitions td:last-child{font-family:var(--font-mono)}
+a{color:var(--primary);text-underline-offset:.18em}
+#summary{margin:0 0 14px;display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;padding:12px 16px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow)}
+#summary strong{font-size:1.05rem;white-space:pre-line}
+#summary span{color:var(--muted);font-size:.86rem}
 .previews{display:grid;grid-template-columns:1fr 1.65fr;gap:16px;align-items:start}
-.hardware{display:grid;gap:12px;min-width:0}
-.device{min-width:0;border:1px solid var(--line);border-radius:12px;background:#fff;padding:12px}
-.device header{padding:0 2px 9px;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:3px 14px}
+.hardware{display:grid;gap:16px;min-width:0}
+.device{min-width:0;padding:14px 16px}
+.device header{padding:0 2px 10px;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px}
 .device h2{font-size:1rem}
-.device header span{color:var(--muted);font-size:.82rem}
+.device header span{color:var(--muted);font-size:.8rem}
 .viewport{overflow-x:auto;padding-bottom:2px}
-.screen{width:var(--width);height:var(--height);background:#f1f5f2;border-radius:8px;overflow:hidden;position:relative;display:flex;flex-direction:column}
+.screen{width:var(--width);height:var(--height);background:#f1f5f2;border-radius:8px;overflow:hidden;position:relative;display:flex;flex-direction:column;border:1px solid var(--border)}
 .phone{width:min(100%,390px);margin:auto}
-.inkhud{width:240px;height:320px;background:#fcfcf9;color:#141414;border-radius:3px;font:11px/10px Arial,sans-serif}
+.inkhud{width:240px;height:320px;background:#fcfcf9;color:#141414;border-radius:3px;font:11px/10px Arial,sans-serif;border:1px solid var(--border)}
 .inkhud-title{padding:2px 2px 0;min-height:14px;border-top:1px dotted currentColor;border-bottom:1px dotted currentColor;font-weight:bold}
 .inkhud .inkhud-thread{height:auto;gap:5px;padding:2px 2px 0}
 .inkhud-thread .packet:first-child{margin-top:auto}
@@ -76,7 +108,7 @@ a{color:var(--teal);text-underline-offset:.18em}
 .inkhud-thread .packet::before{content:"";position:absolute;top:0;bottom:0;left:-2px;border-left:1px solid currentColor}
 .inkhud-meta{display:table;margin-bottom:2px;border-bottom:1px dotted currentColor;font-weight:bold}
 .inkhud-message{font:11px/15px "Yu Gothic UI",Meiryo,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere;line-break:strict}
-.device-note{color:var(--muted);font-size:.82rem;margin:8px 2px 0}
+.device-note{color:var(--muted);font-size:.8rem;margin:8px 2px 0}
 .screen-title{flex:none;height:var(--top);background:#22564a;color:#fff;padding:3px 9px;font-size:13px;font-weight:700;display:flex;align-items:center}
 .phone .screen-title{padding:0 14px;font-size:16px}
 .screen-body{display:flex;flex:1;min-height:0}
@@ -92,29 +124,50 @@ a{color:var(--teal);text-underline-offset:.18em}
 .compose{position:absolute;bottom:5px;right:6px;left:calc(var(--rail) + 6px);padding:2px 7px;border:1px solid #adbfba;border-radius:5px;color:#506964;background:#f9fcfa;font-size:.75rem}
 .phone .compose{right:12px;left:12px;bottom:10px;padding:8px 12px;font-size:.85rem;border-radius:16px}
 .details{margin-top:16px}
-.details summary{cursor:pointer;font-weight:700}
-.original-text{white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 8px;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:var(--paper);line-height:1.65}
-.details h3{margin:16px 0 8px;font-size:1rem}
-.parameter-scroll{overflow:auto;max-height:26rem}
+.details summary{cursor:pointer;font-weight:700;font-size:.96rem;color:var(--ink);user-select:none}
+.details details{margin-top:12px}
+.details details summary{font-size:.86rem;color:var(--primary)}
+.original-text{white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 8px;padding:12px 14px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface-subtle);line-height:1.65}
+.details h3{margin:16px 0 8px;font-size:.94rem;font-weight:700}
+.parameter-scroll{overflow:auto;max-height:26rem;border:1px solid var(--border);border-radius:var(--radius-sm)}
 .parameter-table td,.parameter-table th{white-space:normal;vertical-align:top;overflow-wrap:anywhere}
 .parameter-table td:first-child{width:32%}
 .parameter-table td:last-child{width:9%;font-variant-numeric:tabular-nums}
 #decoded{max-height:28rem;overflow:auto}
-.payload{white-space:pre-wrap;overflow-wrap:anywhere;background:#f1f7f3;padding:10px;border-radius:6px;font:14px/1.6 monospace}
-.details p{margin:12px 0 0;color:var(--muted)}
+.payload{white-space:pre-wrap;overflow-wrap:anywhere;background:#f1f5f9;border:1px solid var(--border);padding:10px 12px;border-radius:var(--radius-sm);font:13px/1.55 var(--font-mono)}
+.details p{margin:12px 0 0;color:var(--muted);font-size:.86rem}
 ul{padding-left:20px}
-:focus-visible{outline:2px solid #087e63;outline-offset:2px}
+:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+/* Footer */
+.site-footer{margin-top:36px;padding:20px 0 32px;border-top:1px solid var(--border);background:var(--surface);color:var(--muted);font-size:.82rem}
+.footer-inner p{margin:4px 0}
+.footer-note{font-size:.78rem}
 @media(max-width:1140px){.previews{grid-template-columns:1fr}.phone{margin:0}}
-@media(max-width:760px){.report-layout{grid-template-columns:1fr}.report-browser{position:static;max-height:none;overflow:visible}#reports{max-height:15rem}.control,.details{padding:14px}}
+@media(max-width:860px){.report-layout{grid-template-columns:1fr}.report-browser{position:static;max-height:none;overflow:visible}#reports{max-height:15rem}.control,.details,.device{padding:14px 16px}}
 </style>
 </head>
 <body>
-<header class="hero">
-<p>Meshtastic 表示フォーマット検証用 ・ QZSS L1S 災危通報</p>
+<header class="site-header">
+<div class="container header-inner">
+<div>
+<div class="title-row">
 <h1>Meshtastic 向け 災危通報チャットプレビュー</h1>
-<p>収録した試験配信の一覧に加え、受信したMT43・MT44の32バイト電文を入力して表示できます。辞書にないコードは数値で示します。これは電文の確認用で、緊急情報を受信・配信するサービスではありません（<a href="https://github.com/sake846/dcr-dcx-format" target="_blank" rel="noopener noreferrer" style="color:#c9e7dc">GitHub</a>）。</p>
+<span class="badge">技術検証用</span>
+</div>
+<p class="subtitle">QZSS L1S（MT43 DCR / MT44 DCX）の試験配信アーカイブおよび受信32バイト電文を Meshtastic 端末画面で表示検証します</p>
+</div>
+<div class="header-links">
+<a href="https://sake846.github.io/" class="btn-ghost">← トップページ</a>
+<a href="https://github.com/sake846/dcr-dcx-format" target="_blank" rel="noopener noreferrer" class="btn-ghost">GitHub リポジトリ</a>
+</div>
+</div>
 </header>
-<main class="report-layout">
+<main class="container">
+<div class="notice-banner" role="note">
+<strong>ご利用上の注意：</strong>
+本ページは Meshtastic 表示フォーマット検証および技術確認を目的とした<strong>クライアントサイド完結型の非公式ツール</strong>であり、内閣府・気象庁等の公的機関による実際の災害情報配信サービスではありません。収録した試験配信に加え、受信した MT43・MT44 の32バイト電文をブラウザ内で復号して表示できます（辞書にないコードは数値で示します）。
+</div>
+<div class="report-layout">
 <aside class="control report-browser" aria-labelledby="report-heading">
 <h2 id="report-heading">通報一覧</h2>
 <p id="coverage" class="coverage"></p>
@@ -202,7 +255,14 @@ ul{padding-left:20px}
 <p>元のL1S電文をブラウザで復号しています。</p>
 </details>
 </div>
+</div>
 </main>
+<footer class="site-footer">
+<div class="container footer-inner">
+<p>IS-QZSS-DCR / IS-QZSS-DCX 仕様に基づく Meshtastic 表示フォーマット検証用ツールです。すべての復号・表示処理はブラウザ内でローカル実行されます。</p>
+<p class="footer-note">公式仕様書は内閣府みちびき公式サイト（<a href="https://qzss.go.jp/" target="_blank" rel="noopener noreferrer">qzss.go.jp</a>）をご参照ください。</p>
+</div>
+</footer>
 <script src="qzss-code-tables.js"></script>
 <script src="qzss-complete-tables.js"></script>
 <script src="qzss-trial-data.js"></script>
