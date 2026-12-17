@@ -347,12 +347,13 @@ async function packetize(report, mode = "meshtastic") {
   const {header, blocks, layout} = outputFormat(report, mode);
   const targetSet = new Set(report.targetBlocks ?? []);
   const instructionSet = new Set(report.instructionBlocks ?? []);
+  const gapBeforeSet = new Set(report.gapBeforeBlocks ?? []);
   const isTarget = text => targetSet.has(text) || /^対象 /u.test(text);
   const isInstruction = text => instructionSet.has(text);
   const joinWithTargetGap = list => list.reduce((acc, b) => {
     if (!acc) return b;
     const prev = acc.split("\n").pop();
-    const sep = mode === "meshtastic" && (isTarget(b) || isTarget(prev) || (isInstruction(prev) && !isInstruction(b)))
+    const sep = mode === "meshtastic" && (isTarget(b) || isTarget(prev) || gapBeforeSet.has(b) || (isInstruction(prev) && !isInstruction(b)))
       ? "\n\n" : layout.blockSeparator;
     return acc + sep + b;
   }, "");
@@ -378,11 +379,11 @@ async function packetize(report, mode = "meshtastic") {
     let body = "";
     let prevIsTarget = false;
     let prevIsInstruction = false;
-    const queue = blocks.map(text => ({text, target:isTarget(text), instruction:isInstruction(text)}));
+    const queue = blocks.map(text => ({text, target:isTarget(text), instruction:isInstruction(text), gapBefore:gapBeforeSet.has(text)}));
     while (queue.length) {
       const item = queue.shift();
       const room = bodies.length ? continuationRoom : firstRoom;
-      const sep = mode === "meshtastic" && (item.target || prevIsTarget || (prevIsInstruction && !item.instruction))
+      const sep = mode === "meshtastic" && (item.target || prevIsTarget || item.gapBefore || (prevIsInstruction && !item.instruction))
         ? "\n\n" : layout.blockSeparator;
       const next = body ? body + sep + item.text : item.text;
       if (bytes(next) <= room) {

@@ -340,7 +340,7 @@ function formatQzss(decoded, received) {
   const {mt,cat,data} = decoded;
   const archive = mt===44;
   const time = jst(archive ? received : data.report_time.value);
-  const blocks = [], areas = [], targetTexts = new Set(), instructionTexts = new Set();
+  const blocks = [], areas = [], targetTexts = new Set(), instructionTexts = new Set(), gapBeforeTexts = new Set();
   const addInstructions = lines => {
     for (const text of lines) {
       blocks.push(text);
@@ -458,7 +458,11 @@ function formatQzss(decoded, received) {
     if (data.long_period_ground_motion_lower?.code !== "0" && lpgm && lpgm !== "該当情報なし") blocks.push(lpgm);
   }
   if (data.observations) blocks.push(...groupByLabel(data.observations,item=>"震度"+label(item.intensity)));
-  if (data.occurrence_time?.value) blocks.push("発生 "+jst(data.occurrence_time.value));
+  if (data.occurrence_time?.value) {
+    const occText = "発生 "+jst(data.occurrence_time.value);
+    blocks.push(occText);
+    if (cat===3) gapBeforeTexts.add(occText);
+  }
   if (data.position && cat!==12) centre("震央座標",data.position.value.latitude,data.position.value.longitude);
   if (cat===8) blocks.unshift(label(data.volcano)+" "+label(data.warning));
   if (cat===9) {
@@ -488,7 +492,7 @@ function formatQzss(decoded, received) {
     blocks.unshift(label(data.information_serial));
   }
   if (itStatus && itStatus!=="発表") title+="（"+itStatus+"）";
-  return {time,title,status,blocks:unique(blocks),targetBlocks:[...targetTexts],instructionBlocks:[...instructionTexts],areas};
+  return {time,title,status,blocks:unique(blocks),targetBlocks:[...targetTexts],instructionBlocks:[...instructionTexts],gapBeforeBlocks:[...gapBeforeTexts],areas};
 }
 
 function l1sText(hex) {
