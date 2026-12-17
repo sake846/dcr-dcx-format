@@ -116,7 +116,13 @@ function decodeDcr(bits, received) {
         const base = issued??new Date(received);
         const arrival = source.hour<=23 && source.minute<=59 ? new Date(Date.UTC(
           base.getUTCFullYear(),base.getUTCMonth(),base.getUTCDate()+source.day,source.hour,source.minute)) : undefined;
-        return {arrival:timeValue(arrival,source),height:field("nwp_tsunami_height",bit+12,9),
+        const rawHeight = bits(bit+12,9);
+        const height = field("nwp_tsunami_height",bit+12,9);
+        if (!height.labels && rawHeight >= 5 && rawHeight <= 507) {
+          const m = (rawHeight * 0.1).toFixed(1) + "m";
+          height.labels = {ja:m, en:m};
+        }
+        return {arrival:timeValue(arrival,source),height,
           region:field("nwp_tsunami_coastal_region",bit+21,7)};
       }).filter(hasRegion);
       data.target_regions = data.forecasts.map(item=>item.region);
