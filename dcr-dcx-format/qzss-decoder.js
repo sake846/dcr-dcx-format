@@ -184,7 +184,7 @@ function decodeDcr(bits, received) {
       break;
     default:
       // Unknown or reserved payload layouts are not guessed; the original frame remains available in the input details.
-      data.unsupported_payload = {category_code:cat, note:"この災害種別の詳細項目は未対応です。入力電文を保持しています。"};
+      data.unsupported_payload = {category_code:cat, note:"この災害種別の詳細項目は未対応です。"};
   }
   return {cat,data};
 }
