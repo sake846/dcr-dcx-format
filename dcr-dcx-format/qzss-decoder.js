@@ -319,8 +319,7 @@ function unique(items) {
 
 function notificationLines(items) {
   const lines = unique((items ?? []).flatMap(item => label(item).split(/\r?\n/u)
-    .map(line => line.trim()).filter(line => line && !/^＜.*＞$/u.test(line))
-    .flatMap(line => line.split(/(?<=。)/u).map(sentence => sentence.trim()).filter(Boolean))));
+    .map(line => line.trim()).filter(line => line && !/^＜.*＞$/u.test(line))));
   const isInstruction = line => /避難|海から上が|海岸から離|海に入ら|海岸に近づ/u.test(line);
   return [...lines.filter(isInstruction), ...lines.filter(line => !isInstruction(line))];
 }
@@ -526,7 +525,7 @@ function assembleNankai(reports) {
     // Join the bytes before UTF-8 decoding because page boundaries can split a code point.
     const hex = complete ? byPage.map(report => report.data.page.content_hex).join("").replace(/(?:00|ff)+$/iu, "") : "";
     const original = new TextDecoder("utf-8", {fatal:true}).decode(l1sText(hex)).trimEnd();
-    const blocks = original.split(/(?<=。)|\r?\n/u).map(text => text.trim()).filter(Boolean);
+    const blocks = original.split(/\r?\n/u).map(text => text.trim()).filter(Boolean);
     const packets = entries.flatMap(report => report.packets.map(packet => [...packet, report.data.page.number]))
       .sort((a, b) => a[0].localeCompare(b[0]) || a[1].localeCompare(b[1]));
     return {...first, title:first.title + (complete ? " 全文" : " 受信未完了"),
