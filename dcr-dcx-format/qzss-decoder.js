@@ -377,8 +377,7 @@ function formatQzss(decoded, received) {
   if (!title) title="MT43 災害情報（コード "+cat+"）";
   if (cat===5) {
     const cleared = data.warning.code==="2" || status==="取消";
-    const warningLabel = label(data.warning);
-    title = warningLabel ? "津波情報（"+warningLabel+"）" : "津波情報";
+    if (label(data.warning)) blocks.push(label(data.warning));
     const notes = cleared ? (data.notifications ?? []).filter(item => item.code === "103") : data.notifications;
     blocks.push(...tsunamiNotificationLines(notes));
     const forecastRegions = unique(data.forecasts.map(item=>label(item.region)));
@@ -397,7 +396,7 @@ function formatQzss(decoded, received) {
     const descriptions = groupByLabel(data.forecasts,forecast);
     blocks.push(...(descriptions.length===1 && data.forecasts.length ? [forecast(data.forecasts[0])+"（全対象）"] : descriptions));
   } else if (cat===12) {
-    if (status==="取消") title="台風情報（解除）";
+    if (status==="取消") blocks.push("解除");
     else {
       if (data.typhoon_number.value) blocks.push("台風第"+String(data.typhoon_number.value).padStart(2,"0")+"号");
       if (data.reference_time.value) blocks.push("基準時刻 "+jst(data.reference_time.value)+"（"+label(data.reference_time_type)+"）");
@@ -413,7 +412,6 @@ function formatQzss(decoded, received) {
     const cleared = data.warnings.length>0 && data.warnings.every(item=>item.warning.code==="0");
     if (cleared) {
       status="解除";
-      title="海上警報（解除）";
       for (const group of warningRegionGroups(data.warnings))
         blocks.push(regionalLines("解除海域",group.regions));
     } else {
@@ -440,9 +438,9 @@ function formatQzss(decoded, received) {
   if (data.observations) blocks.push(...groupByLabel(data.observations,item=>"震度"+label(item.intensity)));
   if (data.occurrence_time?.value) blocks.push("発生 "+jst(data.occurrence_time.value));
   if (data.position && cat!==12) centre("震央座標",data.position.value.latitude,data.position.value.longitude);
-  if (cat===8) title="火山情報（"+label(data.volcano)+" "+label(data.warning)+"）";
+  if (cat===8) blocks.unshift(label(data.volcano)+" "+label(data.warning));
   if (cat===9) {
-    title+="（"+label(data.warning_type)+"）";
+    blocks.unshift(label(data.warning_type));
     blocks.push(...groupByLabel(data.forecasts,item=>"予報 "+label(item.elapsed_time)+"後 "+label(item.warning)));
   }
   if (data.activity_time?.value) blocks.push(label(data.volcano)+" 活動 "+jst(data.activity_time.value));
@@ -462,14 +460,14 @@ function formatQzss(decoded, received) {
           blocks.push(regionalLines(group.name,group.regions));
       }
     }
-    if (cat===10 && data.warning_state?.code==="2") title="気象警報（解除）";
-    if (cat===11 && data.warnings.length && data.warnings.every(item=>item.warning.code==="1")) title="洪水情報（解除）";
   }
   if (data.unsupported_payload) blocks.push(data.unsupported_payload.note);
-  if (data.page) {
-    title+="（"+label(data.information_serial)+"）";
+  if (data.page && label(data.information_serial)) {
+    blocks.unshift(label(data.information_serial));
   }
-  if (status && status!=="発表" && !title.includes(status) && !(status==="取消" && title.includes("解除"))) title+=" "+status;
+  if (status && status!=="発表" && !blocks.some(b => b.includes(status)) && !(status==="取消" && blocks.some(b => b.includes("解除")))) {
+    blocks.unshift(status);
+  }
   return {time,title,status,blocks:unique(blocks),areas};
 }
 
@@ -500,10 +498,10 @@ function assembleNankai(reports) {
     // Join the bytes before UTF-8 decoding because page boundaries can split a code point.
     const hex = complete ? byPage.map(report => report.data.page.content_hex).join("").replace(/(?:00|ff)+$/iu, "") : "";
     const original = new TextDecoder("utf-8", {fatal:true}).decode(l1sText(hex)).trimEnd();
-    const blocks = original.split(/\r?\n/u).map(text => text.trim()).filter(Boolean);
+    const blocks = [label(common.information_serial), ...original.split(/\r?\n/u).map(text => text.trim())].filter(Boolean);
     const packets = entries.flatMap(report => report.packets.map(packet => [...packet, report.data.page.number]))
       .sort((a, b) => a[0].localeCompare(b[0]) || a[1].localeCompare(b[1]));
-    return {...first, title:first.title + (complete ? " 全文" : " 受信未完了"),
+    return {...first,
       group:pages.length + "/" + page.total + "衛星ページ", key:first.key + ":combined", original, blocks,
       raw:"", packets, rx:packets.length, satellitePages:entries.length,
       data:{...common,complete,pages,total:page.total}};
