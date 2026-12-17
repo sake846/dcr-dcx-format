@@ -11,7 +11,7 @@ function heading(report) {
   const status = report.status || "試験";
   const marker = status === "試験" ? "【試験】" : "[" + status + "]";
   const title = report.title;
-  if (report.archive) return marker + " " + title;
+  if (report.archive) return marker + (report.group ? " " + report.group : "") + "\n" + title;
   const classification = report.data.report_classification?.code === "7" ? "【訓練】 " : "";
   return classification + report.time + " 発表\n" + title;
 }

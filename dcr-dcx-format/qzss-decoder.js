@@ -392,7 +392,6 @@ function formatQzss(decoded, received) {
     }
     ellipse("主範囲中心",data.specific_settings?.refined_ellipse??data.main_ellipse);
     ellipse("追加範囲中心",data.evacuation?.ellipse);
-    if (group) blocks.push("配信元 "+group);
     return {time,title:qzssHazardNames[cat]??"災害情報 コード "+cat,group,status:state.status,blocks:unique(blocks),targetBlocks:[...targetTexts],instructionBlocks:[...instructionTexts],areas};
   }
 
