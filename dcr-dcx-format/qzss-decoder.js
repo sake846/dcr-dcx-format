@@ -420,10 +420,8 @@ function formatQzss(decoded, received) {
     const potential = label(data.tsunamigenic_potential);
     if (data.tsunamigenic_potential.code==="0") blocks.push("津波発生の可能性なし");
     else if (potential) blocks.push("津波発生可能性 "+potential);
-    target();
-    const forecast = item => "到達予想 "+(item.arrival.value ? jst(item.arrival.value).slice(6) : "時刻不明")+"／津波高 "+label(item.height);
-    const descriptions = groupByLabel(data.forecasts,forecast);
-    blocks.push(...(descriptions.length===1 && data.forecasts.length ? [forecast(data.forecasts[0])+"（全対象）"] : descriptions));
+    const forecast = item => "🌊 到達予想 "+(item.arrival.value ? jst(item.arrival.value).slice(6) : "時刻不明")+"／津波高 "+label(item.height);
+    blocks.push(...groupByLabel(data.forecasts,forecast,"\n","\n"));
   } else if (cat===12) {
     if (status==="取消") blocks.push("解除");
     else {
