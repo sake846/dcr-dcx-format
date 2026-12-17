@@ -345,7 +345,8 @@ function outputFormat(report, mode) {
 async function packetize(report, mode = "meshtastic") {
   if (report.data.complete === false) return [];
   const {header, blocks, layout} = outputFormat(report, mode);
-  const isTarget = text => /^対象 /u.test(text);
+  const targetSet = new Set(report.targetBlocks ?? []);
+  const isTarget = text => targetSet.has(text) || /^対象 /u.test(text);
   const joinWithTargetGap = list => list.reduce((acc, b) => {
     if (!acc) return b;
     const prev = acc.split("\n").pop();
@@ -388,7 +389,7 @@ async function packetize(report, mode = "meshtastic") {
         prevIsTarget = false;
         queue.unshift(item);
       } else {
-        const [first, ...rest] = splitLongBlock(item.text, room);
+        const [first, ...rest] = splitLongBlock(item.text, room, item.target);
         bodies.push(first);
         prevIsTarget = false;
         if (rest.length) queue.unshift({text:rest.join(item.text.includes("\n") ? "\n" : ""), target:item.target});
@@ -400,7 +401,7 @@ async function packetize(report, mode = "meshtastic") {
     fragmentPrefix(header, "(" + id + " " + (index + 1) + "/" + bodies.length + ")", index === 0, layout) + body);
 }
 
-function splitLongBlock(block, room) {
+function splitLongBlock(block, room, allowNakaguro = false) {
   if (bytes(block) <= room) return [block];
   if (block.includes("\n")) {
     const chunks = [];
@@ -414,7 +415,7 @@ function splitLongBlock(block, room) {
         if (bytes(line) <= room) {
           current = line;
         } else {
-          const lineParts = splitLongBlock(line, room);
+          const lineParts = splitLongBlock(line, room, allowNakaguro);
           chunks.push(...lineParts.slice(0, -1));
           current = lineParts[lineParts.length - 1];
         }
@@ -423,7 +424,7 @@ function splitLongBlock(block, room) {
     if (current) chunks.push(current);
     return chunks;
   }
-  const boundaryPattern = /^(対象 |震度|予報 )/u.test(block) ? /[・／　 ]/u : /[／　 ]/u;
+  const boundaryPattern = allowNakaguro || /^(対象 |震度|予報 )/u.test(block) ? /[・／　 ]/u : /[／　 ]/u;
   const parts = [];
   let rest = block;
   while (bytes(rest) > room) {
@@ -542,8 +543,8 @@ function filterReports() {
   $("report-content").hidden = !matches.length;
   reportList.replaceChildren(...matches.map(index => {
     const report = scenarios[index];
-    const region = report.blocks.find(block => block.startsWith("対象 "));
-    const extra = [report.manual ? "生データ入力" : report.group, region?.slice(3)].filter(Boolean).join(" ・ ");
+    const region = report.blocks.find(block => block.startsWith("対象 ")) || report.targetBlocks?.[0];
+    const extra = [report.manual ? "生データ入力" : report.group, region?.replace(/^対象 /u, "")].filter(Boolean).join(" ・ ");
     const item = element("li");
     const button = element("button", "report-row");
     button.type = "button";

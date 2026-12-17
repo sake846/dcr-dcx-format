@@ -340,9 +340,14 @@ function formatQzss(decoded, received) {
   const {mt,cat,data} = decoded;
   const archive = mt===44;
   const time = jst(archive ? received : data.report_time.value);
-  const blocks = [], areas = [];
+  const blocks = [], areas = [], targetTexts = new Set();
   const regions = unique((data.target_regions??[]).map(label));
-  const target = () => regions.length && blocks.push("対象 "+(regions.length===47 ? "全国" : regions.join("・")));
+  const target = () => {
+    if (!regions.length) return;
+    const text = regions.length===47 ? "全国" : regions.join("・");
+    blocks.push(text);
+    targetTexts.add(text);
+  };
   function centre(name, latitude, longitude) {
     const coord = latitude.toFixed(6)+","+longitude.toFixed(6);
     blocks.push(name+" "+coord);
@@ -374,7 +379,7 @@ function formatQzss(decoded, received) {
     ellipse("主範囲中心",data.specific_settings?.refined_ellipse??data.main_ellipse);
     ellipse("追加範囲中心",data.evacuation?.ellipse);
     if (group) blocks.push("配信元 "+group);
-    return {time,title:qzssHazardNames[cat]??"災害情報 コード "+cat,group,status:state.status,blocks:unique(blocks),areas};
+    return {time,title:qzssHazardNames[cat]??"災害情報 コード "+cat,group,status:state.status,blocks:unique(blocks),targetBlocks:[...targetTexts],areas};
   }
 
   let title = {1:"緊急地震速報",2:"震源情報",3:"震度情報",4:"南海トラフ地震臨時情報",5:"津波情報",8:"火山情報",
@@ -388,7 +393,11 @@ function formatQzss(decoded, received) {
     const notes = cleared ? (data.notifications ?? []).filter(item => item.code === "103") : data.notifications;
     blocks.push(...tsunamiNotificationLines(notes));
     const forecastRegions = unique(data.forecasts.map(item=>label(item.region)));
-    if (forecastRegions.length) blocks.push("対象 "+forecastRegions.join("・"));
+    if (forecastRegions.length) {
+      const text = forecastRegions.join("・");
+      blocks.push(text);
+      targetTexts.add(text);
+    }
     if (!cleared) {
       const forecast = item => "到達予想 "+(jst(item.arrival.value).slice(6)||"不明")+"／津波高 "+label(item.height);
       const descriptions = groupByLabel(data.forecasts,forecast);
@@ -428,7 +437,7 @@ function formatQzss(decoded, received) {
   } else {
     blocks.push(...notificationLines(data.notifications));
   }
-  if (![1,5,6,14].includes(cat)) target();
+  if (![5,6,14].includes(cat)) target();
   if (cat===1 || cat===2) {
     blocks.push("震央 "+label(data.epicenter),"規模 M"+label(data.magnitude)+" / 深さ "+label(data.depth));
   }
@@ -473,7 +482,7 @@ function formatQzss(decoded, received) {
     blocks.unshift(label(data.information_serial));
   }
   if (itStatus && itStatus!=="発表") title+="（"+itStatus+"）";
-  return {time,title,status,blocks:unique(blocks),areas};
+  return {time,title,status,blocks:unique(blocks),targetBlocks:[...targetTexts],areas};
 }
 
 function l1sText(hex) {
