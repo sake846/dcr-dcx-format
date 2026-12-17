@@ -414,15 +414,15 @@ function formatQzss(decoded, received) {
     const notes = cleared ? (data.notifications ?? []).filter(item => item.code === "103") : data.notifications;
     addInstructions(tsunamiNotificationLines(notes));
     const forecastRegions = unique(data.forecasts.map(item=>label(item.region)));
-    if (forecastRegions.length) {
-      const text = forecastRegions.join("\n");
-      blocks.push(text);
-      targetTexts.add(text);
-    }
-    if (!cleared) {
-      const forecast = item => "🌊 到達予想 "+(jst(item.arrival.value).slice(6)||"不明")+"／津波高 "+label(item.height);
-      const descriptions = groupByLabel(data.forecasts,forecast);
-      blocks.push(...(descriptions.length===1 ? [forecast(data.forecasts[0])+"（全対象）"] : descriptions));
+    if (cleared) {
+      if (forecastRegions.length) {
+        const text = forecastRegions.join("\n");
+        blocks.push(text);
+        targetTexts.add(text);
+      }
+    } else {
+      const forecast = item => "🌊 到達 "+(jst(item.arrival.value).slice(6)||"不明")+"／高さ "+label(item.height);
+      blocks.push(...groupByLabel(data.forecasts,forecast,"\n","\n"));
     }
   } else if (cat===6) {
     const potential = label(data.tsunamigenic_potential);
