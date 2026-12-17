@@ -13,7 +13,7 @@ function heading(report) {
   const title = report.title;
   if (report.archive) return marker + "\n" + title;
   const classification = report.data.report_classification?.code === "7" ? "【訓練】 " : "";
-  return classification + report.time + "\n" + title;
+  return classification + report.time + " 発表\n" + title;
 }
 
 const bodySeparator = "\n\n";
