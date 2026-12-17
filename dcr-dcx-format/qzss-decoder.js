@@ -397,7 +397,7 @@ function formatQzss(decoded, received) {
     const descriptions = groupByLabel(data.forecasts,forecast);
     blocks.push(...(descriptions.length===1 && data.forecasts.length ? [forecast(data.forecasts[0])+"（全対象）"] : descriptions));
   } else if (cat===12) {
-    if (status==="取消") title="台風情報 解除";
+    if (status==="取消") title="台風情報（解除）";
     else {
       if (data.typhoon_number.value) blocks.push("台風第"+String(data.typhoon_number.value).padStart(2,"0")+"号");
       if (data.reference_time.value) blocks.push("基準時刻 "+jst(data.reference_time.value)+"（"+label(data.reference_time_type)+"）");
@@ -413,7 +413,7 @@ function formatQzss(decoded, received) {
     const cleared = data.warnings.length>0 && data.warnings.every(item=>item.warning.code==="0");
     if (cleared) {
       status="解除";
-      title="海上警報 解除";
+      title="海上警報（解除）";
       for (const group of warningRegionGroups(data.warnings))
         blocks.push(regionalLines("解除海域",group.regions));
     } else {
@@ -440,7 +440,7 @@ function formatQzss(decoded, received) {
   if (data.observations) blocks.push(...groupByLabel(data.observations,item=>"震度"+label(item.intensity)));
   if (data.occurrence_time?.value) blocks.push("発生 "+jst(data.occurrence_time.value));
   if (data.position && cat!==12) centre("震央座標",data.position.value.latitude,data.position.value.longitude);
-  if (cat===8) title=label(data.volcano)+" "+label(data.warning);
+  if (cat===8) title="火山情報（"+label(data.volcano)+" "+label(data.warning)+"）";
   if (cat===9) {
     title+="（"+label(data.warning_type)+"）";
     blocks.push(...groupByLabel(data.forecasts,item=>"予報 "+label(item.elapsed_time)+"後 "+label(item.warning)));
@@ -462,7 +462,8 @@ function formatQzss(decoded, received) {
           blocks.push(regionalLines(group.name,group.regions));
       }
     }
-    if (cat===11 && data.warnings.length && data.warnings.every(item=>item.warning.code==="1")) title="洪水情報 解除";
+    if (cat===10 && data.warning_state?.code==="2") title="気象警報（解除）";
+    if (cat===11 && data.warnings.length && data.warnings.every(item=>item.warning.code==="1")) title="洪水情報（解除）";
   }
   if (data.unsupported_payload) blocks.push(data.unsupported_payload.note);
   if (data.page) {
