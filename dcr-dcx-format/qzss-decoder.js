@@ -462,7 +462,7 @@ function formatQzss(decoded, received) {
     const intensityRange = !upper ? lowerText : upper.startsWith("〜") ? lowerText + upper : lowerText + "〜" + upperShort;
     const lpgm = label(data.long_period_ground_motion_lower);
     blocks.push(intensityRange);
-    if (data.long_period_ground_motion_lower?.code !== "0" && lpgm && lpgm !== "該当情報なし") blocks.push("予想 "+lpgm);
+    if (data.long_period_ground_motion_lower?.code !== "0" && lpgm && lpgm !== "該当情報なし") blocks.push(lpgm);
   }
   if (data.observations) blocks.push(...groupByLabel(data.observations,item=>"震度"+label(item.intensity)));
   if (data.occurrence_time?.value) blocks.push("発生 "+jst(data.occurrence_time.value));
