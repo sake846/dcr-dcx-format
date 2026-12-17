@@ -50,7 +50,8 @@ function decodeDcr(bits, received) {
   const time = {month:bits(21,4),day:bits(25,5),hour:bits(30,5),minute:bits(35,6)};
   const issued = nearestUtc(received,time.month,time.day,time.hour,time.minute);
   const data = {version:number(bits(214,6)),report_time:timeValue(issued,time),
-    report_classification:field("report_classification",14,3),information_type:field("information_type",41,2)};
+    report_classification:field("report_classification",14,3),disaster_category:field("disaster_category",17,4),
+    information_type:field("information_type",41,2)};
   function eventTime(bit) {
     const source = {day:bits(bit,5),hour:bits(bit+5,5),minute:bits(bit+10,6)};
     return timeValue(nearestUtc(issued??received,null,source.day,source.hour,source.minute),source);
@@ -540,7 +541,7 @@ function archiveReports(archive) {
       const received=day+"T"+time+"+09:00";
       if (!reports.has(frame.key)) {
         const decoded={mt:frame.mt,...(frame.mt===43 ? decodeDcr(frame.bits,received) : decodeDcx(frame.bits,received))};
-        reports.set(frame.key,{...formatQzss(decoded,received),kind,day,received:day.slice(5).replace("-","/")+" "+time,
+        reports.set(frame.key,{...formatQzss(decoded,received),kind,cat:decoded.cat,day,received:day.slice(5).replace("-","/")+" "+time,
           archive:frame.mt===44,key:frame.key,raw,url,data:decoded.data,packets:[],rx:0});
       }
       const report=reports.get(frame.key);

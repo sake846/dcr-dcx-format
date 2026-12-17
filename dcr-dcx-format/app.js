@@ -41,7 +41,239 @@ function issueTime(report) {
   return undefined;
 }
 
+const azarashiLayout = {headerSeparator:"\n\n", blockSeparator:"\n\n", markerSeparator:"\n"};
+
+function azarashiLabel(field, lang = "ja") {
+  if (!field) return "";
+  return field.labels?.[lang] || field.labels?.ja || field.labels?.en || field.code || "";
+}
+
+function azarashiReportTime(value) {
+  if (!value) return "";
+  const d = new Date(new Date(value).getTime() + 9 * 60 * 60 * 1000);
+  if (Number.isNaN(d.getTime())) return "";
+  return (d.getUTCMonth() + 1) + "月" + d.getUTCDate() + "日" + d.getUTCHours() + "時" + d.getUTCMinutes() + "分";
+}
+
+function azarashiDayHourMinute(tv, undefinedTemplate) {
+  if (tv?.value) {
+    const d = new Date(new Date(tv.value).getTime() + 9 * 60 * 60 * 1000);
+    if (!Number.isNaN(d.getTime())) return d.getUTCDate() + "日" + d.getUTCHours() + "時" + d.getUTCMinutes() + "分";
+  }
+  const s = tv?.source;
+  if (!s) return "";
+  const code = (s.day << 11) | (s.hour << 6) | s.minute;
+  return undefinedTemplate.replace("%d", String(code));
+}
+
+function azarashiAmbiguousTime(tv, du) {
+  if (!tv?.value) return azarashiDayHourMinute(tv, "日時(コード番号：%d)");
+  const utc = new Date(tv.value);
+  const lt = new Date(utc.getTime() + 9 * 60 * 60 * 1000);
+  const m = lt.getUTCMonth() + 1, d = lt.getUTCDate(), h = lt.getUTCHours(), min = lt.getUTCMinutes();
+  return [
+    m + "月" + d + "日" + h + "時" + min + "分",
+    m + "月" + d + "日" + h + "時" + min + "分頃",
+    m + "月" + d + "日" + h + "時" + min + "分頃",
+    m + "月" + d + "日" + h + "時" + min + "分頃",
+    m + "月" + d + "日" + h + "時頃",
+    (utc.getUTCMonth() + 1) + "月" + utc.getUTCDate() + "日頃",
+    m + "月頃",
+    lt.getUTCFullYear() + "年頃"
+  ][du] ?? "";
+}
+
+function azarashiLatLon(pos) {
+  const s = pos?.source;
+  if (!s) return "";
+  const lat = s.latitude ?? {
+    hemisphere:s.latitude_hemisphere, degrees:s.latitude_degrees, minutes:s.latitude_minutes, seconds:s.latitude_seconds
+  };
+  const lon = s.longitude ?? {
+    hemisphere:s.longitude_hemisphere, degrees:s.longitude_degrees, minutes:s.longitude_minutes, seconds:s.longitude_seconds
+  };
+  return (lat.hemisphere ? "南緯" : "北緯") + lat.degrees + "度" + lat.minutes + "分" + lat.seconds + "秒 " +
+    (lon.hemisphere ? "西経" : "東経") + lon.degrees + "度" + lon.minutes + "分" + lon.seconds + "秒";
+}
+
+function azarashiIsoReportTime(value) {
+  if (!value) return "";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "";
+  return "--" + String(d.getUTCMonth() + 1).padStart(2, "0") + "-" + String(d.getUTCDate()).padStart(2, "0") +
+    "T" + String(d.getUTCHours()).padStart(2, "0") + ":" + String(d.getUTCMinutes()).padStart(2, "0") + "Z";
+}
+
+function azarashiIsoArrivalTime(tv) {
+  if (tv?.value) {
+    const d = new Date(tv.value);
+    if (!Number.isNaN(d.getTime())) {
+      return "---" + String(d.getUTCDate()).padStart(2, "0") + "T" +
+        String(d.getUTCHours()).padStart(2, "0") + ":" + String(d.getUTCMinutes()).padStart(2, "0") + "Z";
+    }
+  }
+  const s = tv?.source;
+  if (!s) return "";
+  if (s.hour === 31 && s.minute === 63) return "Tsunami arrival expected";
+  if (s.day === 0 && s.hour === 30 && s.minute === 62) return "No data";
+  return "Undefined Expected Tsunami Arrival Time (Code: " + ((s.day << 11) | (s.hour << 6) | s.minute) + ")";
+}
+
+function azarashiDcrFormat(report) {
+  const data = report.data;
+  const cat = Number(report.cat ?? data.disaster_category?.code);
+  const rc = data.report_classification?.code;
+  const it = data.information_type?.code;
+  const p = lines => lines.filter(Boolean).join("\n");
+
+  if (cat === 6) {
+    const rcEn = {"0":"Unused","1":"Maximum Priority","2":"Priority","3":"Normal","7":"Training/Test"}[rc] || azarashiLabel(data.report_classification, "en");
+    const itEn = {"0":"Announcement","1":"Correction","2":"Cancellation"}[it] || azarashiLabel(data.information_type, "en");
+    const potEn = {"0":"No tsunamigenic potential","1":"Possibility of a destructive Pacific-wide tsunami",
+      "2":"Possibility of a destructive regional tsunami","3":"Possibility of a destructive local tsunami",
+      "4":"Very small possibility of a destructive local tsunami","7":"Other tsunamigenic potential"}[data.tsunamigenic_potential?.code] ||
+      azarashiLabel(data.tsunamigenic_potential, "en");
+    let head = "JMA-DC Report (Northwest Pacific Tsunami) (" + itEn + ") (" + rcEn + ")";
+    if (rc === "7") head += "\n*** TRAINING/TEST ***";
+    else if (it === "2") head += "\n*** CANCELLATION ***";
+    const header = p([head, potEn + "."]);
+    const blocks = ["Time of Issue: " + azarashiIsoReportTime(data.report_time?.value)];
+    for (const f of data.forecasts ?? []) {
+      blocks.push(p([
+        "Expected Tsunami Arrival Time: " + azarashiIsoArrivalTime(f.arrival),
+        "Tsunami Height: " + azarashiLabel(f.height, "en"),
+        "Coastal Region: " + azarashiLabel(f.region, "en")
+      ]));
+    }
+    return {header, blocks, layout:azarashiLayout};
+  }
+
+  let head = "防災気象情報(" + azarashiLabel(data.disaster_category) + ")(" +
+    azarashiLabel(data.information_type) + ")(" + azarashiLabel(data.report_classification) + ")";
+  if (rc === "7") head += "\n*** これは訓練です ***";
+  else if (it === "2") head += "\n*** 取り消しされました ***";
+
+  const reportTime = "発表時刻: " + azarashiReportTime(data.report_time?.value);
+  const notices = (data.notifications ?? []).map(n => azarashiLabel(n)).filter(Boolean);
+
+  if (cat === 1) {
+    const header = p([head, "緊急地震速報", ...notices]);
+    const assumptive = data.depth?.code === "10" && data.magnitude?.code === "10" ? "(仮定震源要素)" : "";
+    const details = [
+      "震央地名: " + azarashiLabel(data.epicenter),
+      "地震発生時刻: " + azarashiDayHourMinute(data.occurrence_time, "地震発生時刻(コード番号：%d)"),
+      "深さ: " + azarashiLabel(data.depth) + assumptive,
+      "マグニチュード: " + azarashiLabel(data.magnitude) + assumptive,
+      "震度(下限): " + azarashiLabel(data.intensity_lower),
+      "震度(上限): " + azarashiLabel(data.intensity_upper)
+    ];
+    if (data.long_period_ground_motion_lower?.code && data.long_period_ground_motion_lower.code !== "0")
+      details.push("長周期地震動階級(下限): " + azarashiLabel(data.long_period_ground_motion_lower));
+    if (data.long_period_ground_motion_upper?.code && data.long_period_ground_motion_upper.code !== "0")
+      details.push("長周期地震動階級(上限): " + azarashiLabel(data.long_period_ground_motion_upper));
+    if (data.target_regions?.length) details.push(data.target_regions.map(r => azarashiLabel(r)).join("、"));
+    return {header, blocks:[reportTime, p(details)], layout:azarashiLayout};
+  }
+  if (cat === 2) {
+    const occurred = azarashiDayHourMinute(data.occurrence_time, "地震発生時刻(コード番号：%d)");
+    const header = p([head, occurred + "ころ、地震がありました。", ...notices]);
+    const details = [
+      "震央地名: " + azarashiLabel(data.epicenter),
+      "緯度・経度: " + azarashiLatLon(data.position),
+      "深さ: " + azarashiLabel(data.depth),
+      "マグニチュード: " + azarashiLabel(data.magnitude)
+    ];
+    return {header, blocks:[reportTime, p(details)], layout:azarashiLayout};
+  }
+  if (cat === 3) {
+    const occurred = azarashiDayHourMinute(data.occurrence_time, "地震発生時刻(コード番号：%d)");
+    const header = p([head, occurred + "ころ、地震による強い揺れを感じました。"]);
+    const blocks = [reportTime, ...(data.observations ?? []).map(o => p(["震度: " + azarashiLabel(o.intensity), azarashiLabel(o.region)]))];
+    return {header, blocks, layout:azarashiLayout};
+  }
+  if (cat === 4) {
+    const header = p([head, "南海トラフ地震に関連する情報が発表されました。"]);
+    const body = p([reportTime, "地震関連情報: " + azarashiLabel(data.information_serial), report.original || ""]);
+    return {header, blocks:[body], layout:azarashiLayout};
+  }
+  if (cat === 5) {
+    const header = p([head, azarashiLabel(data.warning) + "を発表しました。", ...notices]);
+    const blocks = [reportTime];
+    for (const f of data.forecasts ?? []) {
+      const s = f.arrival?.source;
+      const ta = f.arrival?.value ? azarashiDayHourMinute(f.arrival) :
+        s?.hour === 31 && s?.minute === 63 ? "津波到達中と推測" :
+        s?.day === 0 && s?.hour === 30 && s?.minute === 62 ? "該当情報なし" :
+        azarashiDayHourMinute(f.arrival, "津波到達予想時刻(コード番号：%d)");
+      blocks.push(p(["津波到達予想時刻: " + ta, "津波の高さ: " + azarashiLabel(f.height), azarashiLabel(f.region)]));
+    }
+    return {header, blocks, layout:azarashiLayout};
+  }
+  if (cat === 8) {
+    const header = p([head, "火山に関連する情報をお知らせします。"]);
+    const details = ["火山名: " + azarashiLabel(data.volcano)];
+    const du = Number(data.activity_time_ambiguity?.code ?? 0);
+    if (du < 6) details.push("日時: " + azarashiAmbiguousTime(data.activity_time, du));
+    details.push("現象: " + azarashiLabel(data.warning));
+    const regions = (data.target_regions ?? []).map(r => azarashiLabel(r)).join("、");
+    return {header, blocks:[reportTime, p(details), regions].filter(Boolean), layout:azarashiLayout};
+  }
+  if (cat === 9) {
+    const header = p([head, "降灰に関連する情報をお知らせします。"]);
+    const summary = p([
+      azarashiLabel(data.warning_type),
+      "火山名: " + azarashiLabel(data.volcano),
+      "日時: " + azarashiDayHourMinute(data.activity_time, "日時(コード番号：%d)")
+    ]);
+    const forecasts = (data.forecasts ?? []).map(f => p([
+      "基点時刻からの時間: " + azarashiLabel(f.elapsed_time),
+      "現象: " + azarashiLabel(f.warning),
+      azarashiLabel(f.region)
+    ]));
+    return {header, blocks:[reportTime, summary, ...forecasts], layout:azarashiLayout};
+  }
+  if (cat === 10) {
+    const header = p([head, "気象に関連する情報をお知らせします。"]);
+    const state = azarashiLabel(data.warning_state);
+    const warnings = (data.warnings ?? []).map(w => p(["警報等情報要素: " + azarashiLabel(w.warning) + "(" + state + ")", azarashiLabel(w.region)]));
+    return {header, blocks:[reportTime, ...warnings], layout:azarashiLayout};
+  }
+  if (cat === 11) {
+    const header = p([head, "河川の氾濫に関連する情報をお知らせします。"]);
+    const levels = (data.warnings ?? []).map(w => p(["警報レベル: " + azarashiLabel(w.warning), azarashiLabel(w.region)]));
+    return {header, blocks:[reportTime, ...levels], layout:azarashiLayout};
+  }
+  if (cat === 12) {
+    const header = p([head, "台風解析・予報情報が発表されました。"]);
+    const tn = data.typhoon_number?.value;
+    const eh = data.elapsed_hours?.value;
+    const cp = data.central_pressure?.value;
+    const mw = data.maximum_wind_speed?.value;
+    const mg = data.maximum_gust_speed?.value;
+    const details = [
+      "台風番号: " + (tn >= 1 && tn <= 99 ? tn + "号" : "台風番号(コード番号：" + tn + ")"),
+      "基点時刻: " + azarashiDayHourMinute(data.reference_time, "基点時刻(コード番号：%d)"),
+      "基点時刻分類: " + azarashiLabel(data.reference_time_type),
+      "情報の基点時刻(実況)からの経過時間: " + (eh >= 0 && eh <= 127 ? eh + "時間後" : "情報の基点時刻からの経過時間(コード番号：" + eh + ")"),
+      "大きさ: " + azarashiLabel(data.scale_category),
+      "強さ: " + azarashiLabel(data.intensity_category),
+      "緯度・経度: " + azarashiLatLon(data.position),
+      "中心気圧: " + (cp >= 0 && cp <= 1100 ? cp + "hPa" : "中心気圧(コード番号：" + cp + ")"),
+      "最大風速: " + (mw === 0 ? "不明" : mw >= 15 && mw <= 105 ? mw + "m/s" : "最大風速(コード番号：" + mw + ")"),
+      "最大瞬間風速: " + (mg === 0 ? "不明" : mg >= 15 && mg <= 105 ? mg + "m/s" : "最大瞬間風速(コード番号：" + mg + ")")
+    ];
+    return {header, blocks:[reportTime, p(details)], layout:azarashiLayout};
+  }
+  if (cat === 14) {
+    const header = p([head, "海上警報が発表されました。"]);
+    const warnings = (data.warnings ?? []).map(w => p(["警報等情報要素: " + azarashiLabel(w.warning), azarashiLabel(w.region)]));
+    return {header, blocks:[reportTime, ...warnings], layout:azarashiLayout};
+  }
+  return {header:head, blocks:[reportTime, ...report.blocks].filter(Boolean), layout:azarashiLayout};
+}
+
 function azarashiFormat(report) {
+  if (!report.archive && (report.cat || report.data.disaster_category)) return azarashiDcrFormat(report);
   const data = report.data;
   const category = data.hazard?.type?.labels?.ja || data.hazard?.type?.labels?.en || report.title;
   const informationType = data.information_type ? (data.information_type.labels?.ja || data.information_type.labels?.en) :
@@ -161,7 +393,7 @@ function splitLongBlock(block, room) {
       size += bytes(char);
       if (size > room) break;
       end += char.length;
-      if (/[・、。／　 ]/u.test(char)) boundary = end;
+      if (/[・、。／　 \n]/u.test(char)) boundary = end;
     }
     const cut = boundary || end;
     parts.push(rest.slice(0, cut));
@@ -492,7 +724,7 @@ function decodeRawFrames(frames) {
     }
     if (!uniqueReports.has(decoded.key)) {
       const report = {
-        ...formatQzss(decoded, received), kind:"MT" + decoded.mt, day:received.slice(0,10),
+        ...formatQzss(decoded, received), kind:"MT" + decoded.mt, cat:decoded.cat, day:received.slice(0,10),
         received:receivedLabel, archive:decoded.mt === 44, key:decoded.key, raw, url:"",
         data:decoded.data, packets:[], rx:0, manual:true
       };

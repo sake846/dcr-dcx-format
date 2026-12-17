@@ -66,5 +66,19 @@ Object.assign(qzssLabels, {
     "5130":{ja:"女島南西海上"},"5200":{ja:"九州南方海上・日向灘"},"5210":{ja:"日向灘"},
     "5220":{ja:"鹿児島海域"},"5230":{ja:"奄美海域"},"6000":{ja:"沖縄海域"},"6010":{ja:"東シナ海南部"},
     "6020":{ja:"沖縄東方海上"},"6030":{ja:"沖縄南方海上"},"10000":{ja:"その他の地方海上予報区"}
+  },
+  "qzss.dcr.disaster_category": {
+    "1":{ja:"緊急地震速報",en:"Earthquake Early Warning"},
+    "2":{ja:"震源",en:"Hypocenter"},
+    "3":{ja:"震度",en:"Seismic Intensity"},
+    "4":{ja:"南海トラフ地震",en:"Nankai Trough Earthquake"},
+    "5":{ja:"津波",en:"Tsunami"},
+    "6":{ja:"北西太平洋津波",en:"Northwest Pacific Tsunami"},
+    "8":{ja:"火山",en:"Volcano"},
+    "9":{ja:"降灰",en:"Ash Fall"},
+    "10":{ja:"気象",en:"Weather"},
+    "11":{ja:"洪水",en:"Flood"},
+    "12":{ja:"台風",en:"Typhoon"},
+    "14":{ja:"海上",en:"Marine"}
   }
 });
