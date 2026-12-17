@@ -377,7 +377,8 @@ function formatQzss(decoded, received) {
   if (!title) title="MT43 災害情報（コード "+cat+"）";
   if (cat===5) {
     const cleared = data.warning.code==="2" || status==="取消";
-    title = cleared ? "津波警報 解除" : label(data.warning);
+    title = cleared ? "津波情報 解除" : "津波情報";
+    if (!cleared && label(data.warning)) blocks.push(label(data.warning));
     const notes = cleared ? (data.notifications ?? []).filter(item => item.code === "103") : data.notifications;
     blocks.push(...tsunamiNotificationLines(notes));
     const forecastRegions = unique(data.forecasts.map(item=>label(item.region)));
