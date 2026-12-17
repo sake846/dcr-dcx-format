@@ -346,7 +346,7 @@ async function packetize(report, mode = "meshtastic") {
   if (report.data.complete === false) return [];
   const {header, blocks, layout} = outputFormat(report, mode);
   const all = blocks.length ? header + layout.headerSeparator + blocks.join(layout.blockSeparator) : header;
-  if (bytes(all) <= limit) return [all];
+  if (mode === "azarashi" || bytes(all) <= limit) return [all];
   const identity = [report.archive ? null : report.time, report.archive, report.status, report.title, blocks];
   const hash = await crypto.subtle.digest("SHA-256", encoder.encode(JSON.stringify(identity)));
   const id = Array.from(new Uint8Array(hash).slice(0, 2), part => part.toString(16).padStart(2,"0")).join("").toUpperCase();
@@ -647,12 +647,13 @@ async function render() {
   }
   const formatNotes = {
     meshtastic:"従来の簡潔な本文形式です。端末プレビューと送信本文に反映します。",
-    azarashi:"Azarashiの報告見出しと、本文・発表時刻・詳細の並びを参考にした表示です。",
+    azarashi:"Azarashiの出力を200バイト分割なしでそのまま表示します。",
     "no-newlines":"Meshtastic版の内容を空白でつなぎ、改行を使わずに表示します。"
   };
   $("format-note").textContent = formatNotes[mode];
   $("summary").replaceChildren(element("strong","",selectedFormat.header),
-    element("span","",packets.length ? "Mesh " + packets.length + "通 ・ " + packets.map(bytes).join(" / ") + " バイト（各通最大200）"
+    element("span","",packets.length ? (mode === "azarashi" ? "分割なし ・ " + packets.map(bytes).join(" / ") + " バイト"
+      : "Mesh " + packets.length + "通 ・ " + packets.map(bytes).join(" / ") + " バイト（各通最大200）")
       : "全ページが揃うまでMesh送信を保留"),
     element("span","",report.manual ? "入力電文 " + report.rx + "件" : report.satellitePages ? "衛星ページ " + report.group : "衛星別の配信記録 " + report.rx + "件"));
   renderDevice("phone",390,420,shown,report);
