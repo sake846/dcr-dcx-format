@@ -500,8 +500,10 @@ function formatQzss(decoded, received) {
           blocks.push(regionalLines(heading,group.regions));
         }
       } else if (cat===11) {
-        for (const group of warningRegionGroups(data.warnings))
-          blocks.push(regionalLines(group.code==="1" ? "☀ 警報解除" : "🌊 "+group.name,group.regions));
+        for (const group of warningRegionGroups(data.warnings)) {
+          const prefix = group.code==="1" ? "☀ " : ["2","3","4"].includes(group.code) ? "🌊 " : "🚨 ";
+          blocks.push(regionalLines(prefix+(group.code==="1" ? "警報解除" : group.name),group.regions));
+        }
       } else {
         for (const group of warningRegionGroups(data.warnings))
           blocks.push(regionalLines(group.name,group.regions));
