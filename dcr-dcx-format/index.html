@@ -98,9 +98,9 @@ a{color:var(--primary);text-underline-offset:.18em}
 .device h2{font-size:1rem}
 .device header span{color:var(--muted);font-size:.8rem}
 .viewport{overflow-x:auto;padding-bottom:2px}
-.screen{width:var(--width);height:var(--height);background:#f1f5f2;border-radius:8px;overflow:hidden;position:relative;display:flex;flex-direction:column;border:1px solid var(--border)}
-.phone{width:min(100%,390px);margin:auto}
-.inkhud{width:240px;height:320px;background:#fcfcf9;color:#141414;border-radius:3px;font:11px/10px Arial,sans-serif;border:1px solid var(--border)}
+.screen{width:var(--width);height:var(--height);background:#f4f4f0;border-radius:8px;overflow:hidden;position:relative;display:flex;flex-direction:column;border:1px solid #d0d0d0}
+.phone{width:min(100%,390px);margin:auto;background:#f5f5f5;border-color:var(--border)}
+.inkhud{width:240px;height:320px;background:#fcfcf9;color:#141414;border-radius:3px;font:11px/10px Arial,sans-serif;border:1px solid #b8b8b0}
 .inkhud-title{padding:2px 2px 0;min-height:14px;border-top:1px dotted currentColor;border-bottom:1px dotted currentColor;font-weight:bold}
 .inkhud .inkhud-thread{height:auto;gap:5px;padding:2px 2px 0}
 .inkhud-thread .packet:first-child{margin-top:auto}
@@ -109,20 +109,20 @@ a{color:var(--primary);text-underline-offset:.18em}
 .inkhud-meta{display:table;margin-bottom:2px;border-bottom:1px dotted currentColor;font-weight:bold}
 .inkhud-message{font:11px/15px "Yu Gothic UI",Meiryo,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere;line-break:strict}
 .device-note{color:var(--muted);font-size:.8rem;margin:8px 2px 0}
-.screen-title{flex:none;height:var(--top);background:#22564a;color:#fff;padding:3px 9px;font-size:13px;font-weight:700;display:flex;align-items:center}
-.phone .screen-title{padding:0 14px;font-size:16px}
+.screen-title{flex:none;height:var(--top);background:#67ea94;color:#212121;padding:3px 9px;font-size:13px;font-weight:700;display:flex;align-items:center}
+.phone .screen-title{padding:0 14px;font-size:16px;background:#ffffff;color:#1a1c1e;border-bottom:1px solid #e0e0e0}
 .screen-body{display:flex;flex:1;min-height:0}
-.rail{width:var(--rail);background:#e0ebe5;flex:none;display:grid;justify-content:center;align-content:start;padding-top:14px}
-.rail span{display:block;width:14px;height:10px;border:1px solid #49766a;border-radius:3px}
+.rail{width:var(--rail);background:#ffffff;border-right:1px solid #e0e0e0;flex:none;display:grid;justify-content:center;align-content:start;padding-top:14px}
+.rail span{display:block;width:14px;height:10px;background:#f4f4ee;border:1px solid #67ea94;border-radius:3px}
 .thread{flex:1;min-width:0;overflow:auto;scrollbar-width:none;padding:0 6px;display:flex;flex-direction:column;gap:6px;height:var(--chat);outline-offset:-2px}
 .phone .thread{height:auto;padding:12px;gap:10px}
 .packet{flex:none;min-width:0}
 .phone .packet{padding-right:10%}
 .meta{padding:0 2px 4px;color:var(--muted);font-size:.74rem}
-.bubble{border-radius:8px;border:1px solid #8b9e97;padding:2px;width:fit-content;max-width:var(--bubble);background:#fff;color:#294337;white-space:pre-wrap;overflow-wrap:anywhere;line-break:strict;font:14px/16px "Yu Gothic UI",Meiryo,sans-serif}
-.phone .bubble{padding:10px 12px;max-width:100%;font:15px/1.5 system-ui,"Yu Gothic UI",Meiryo,sans-serif;border-color:#d2e1da}
-.compose{position:absolute;bottom:5px;right:6px;left:calc(var(--rail) + 6px);padding:2px 7px;border:1px solid #adbfba;border-radius:5px;color:#506964;background:#f9fcfa;font-size:.75rem}
-.phone .compose{right:12px;left:12px;bottom:10px;padding:8px 12px;font-size:.85rem;border-radius:16px}
+.bubble{border-radius:8px;border:1px solid #888888;padding:2px;width:fit-content;max-width:var(--bubble);background:#ffffff;color:#294337;white-space:pre-wrap;overflow-wrap:anywhere;line-break:strict;font:14px/16px "Yu Gothic UI",Meiryo,sans-serif}
+.phone .bubble{padding:10px 12px;max-width:100%;font:15px/1.5 system-ui,"Yu Gothic UI",Meiryo,sans-serif;border-color:#dadce0;color:#1f1f1f}
+.compose{position:absolute;bottom:5px;right:6px;left:calc(var(--rail) + 6px);padding:2px 7px;border:1px solid #979797;border-radius:5px;color:#606060;background:#ffffff;font-size:.75rem}
+.phone .compose{right:12px;left:12px;bottom:10px;padding:8px 12px;font-size:.85rem;border-radius:16px;border-color:#dadce0;background:#ffffff;color:#5f6368}
 .details{margin-top:16px}
 .details summary{cursor:pointer;font-weight:700;font-size:.96rem;color:var(--ink);user-select:none}
 .details details{margin-top:12px}
