@@ -428,7 +428,7 @@ function formatQzss(decoded, received) {
   } else {
     blocks.push(...notificationLines(data.notifications));
   }
-  if (![5,6,14].includes(cat)) target();
+  if (![1,5,6,14].includes(cat)) target();
   if (cat===1 || cat===2) {
     blocks.push("震央 "+label(data.epicenter),"規模 M"+label(data.magnitude)+" / 深さ "+label(data.depth));
   }
