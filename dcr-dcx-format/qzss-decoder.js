@@ -292,7 +292,15 @@ function warningRegionGroups(items) {
 }
 
 function regionalLines(heading, regions) {
-  return heading+"：\n"+regions.map(region=>"　"+region).join("\n");
+  return heading+"\n"+regions.join("\n");
+}
+
+function weatherEmoji(code) {
+  return ({"1":"💨","3":"💨","22":"💨","5":"🌊","6":"🌊"})[code] || "🌧";
+}
+
+function marineEmoji(code) {
+  return ({"20":"💨","21":"💨","22":"💨","23":"💨"})[code] || "🌊";
 }
 
 function dcrInformationStatus(cat, code) {
@@ -435,10 +443,10 @@ function formatQzss(decoded, received) {
     if (cleared) {
       status="解除";
       for (const group of warningRegionGroups(data.warnings))
-        blocks.push(regionalLines("解除海域",group.regions));
+        blocks.push(regionalLines("🌊 解除海域",group.regions));
     } else {
       for (const group of warningRegionGroups(data.warnings))
-        blocks.push(regionalLines(group.code==="0"?"解除海域":group.name,group.regions));
+        blocks.push(regionalLines(marineEmoji(group.code)+" "+(group.code==="0"?"解除海域":group.name),group.regions));
     }
   } else {
     addInstructions(notificationLines(data.notifications));
@@ -477,7 +485,7 @@ function formatQzss(decoded, received) {
       if (cat===10) {
         const cleared=data.warning_state.code==="2";
         for (const group of warningRegionGroups(data.warnings)) {
-          const heading=(cleared?"解除 ":"")+group.name;
+          const heading=weatherEmoji(group.code)+" "+(cleared?"解除 ":"")+group.name;
           blocks.push(regionalLines(heading,group.regions));
         }
       } else if (cat===11) {
