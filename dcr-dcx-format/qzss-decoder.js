@@ -454,7 +454,12 @@ function formatQzss(decoded, received) {
   if (cat===1 || cat===2) {
     blocks.push("震央 "+label(data.epicenter),"M"+label(data.magnitude)+"／深さ "+label(data.depth));
   }
-  if (cat===1) blocks.push("予想 "+label(data.intensity_lower)+label(data.intensity_upper),"予想 "+label(data.long_period_ground_motion_lower));
+  if (cat===1) {
+    const lower = label(data.intensity_lower);
+    const upper = label(data.intensity_upper);
+    const intensityRange = !upper ? lower : upper.startsWith("〜") ? lower + upper : lower + "〜" + upper;
+    blocks.push("予想 "+intensityRange,"予想 "+label(data.long_period_ground_motion_lower));
+  }
   if (data.observations) blocks.push(...groupByLabel(data.observations,item=>"震度"+label(item.intensity)));
   if (data.occurrence_time?.value) blocks.push("発生 "+jst(data.occurrence_time.value));
   if (data.position && cat!==12) centre("震央座標",data.position.value.latitude,data.position.value.longitude);
