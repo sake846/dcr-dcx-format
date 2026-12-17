@@ -718,7 +718,7 @@ async function render() {
   const formatNotes = {
     meshtastic:"従来の簡潔な本文形式です。端末プレビューと送信本文に反映します。",
     azarashi:"Azarashiの出力をそのまま使い、200バイト上限を超える場合は分割番号なしで改行位置で分割します。",
-    "no-newlines":"Meshtastic版の内容を空白でつなぎ、改行を使わずに表示します。"
+    "no-newlines":"独自表記版の内容を空白でつなぎ、改行を使わずに表示します。"
   };
   $("format-note").textContent = formatNotes[mode];
   $("summary").replaceChildren(element("strong","",selectedFormat.header),
