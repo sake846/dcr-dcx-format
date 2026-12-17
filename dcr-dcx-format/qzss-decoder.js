@@ -318,42 +318,15 @@ function unique(items) {
 }
 
 function notificationLines(items) {
-  const lines = unique((items ?? []).flatMap(item => label(item).split(/\r?\n/u)
-    .map(line => line.trim()).filter(line => line && !/^＜.*＞$/u.test(line))));
-  const isInstruction = line => /避難|海から上が|海岸から離|海に入ら|海岸に近づ/u.test(line);
-  return [...lines.filter(isInstruction), ...lines.filter(line => !isInstruction(line))];
+  return unique((items ?? []).map(item => label(item).trim()).filter(Boolean));
 }
 
 function tsunamiNotificationLines(items) {
-  const headings = {"122":"[津波警報]","123":"[津波注意報]","124":"[津波予報]"};
-  const summaries = {
-    "122":"沿岸部・川沿いの人は直ちに高台や避難ビルなど安全な場所へ避難してください。警報が解除されるまで安全な場所から離れないでください。",
-    "123":"海の中にいる人は直ちに海から上がり、海岸から離れてください。注意報が解除されるまで海に入らず、海岸に近づかないでください。"
-  };
-  return unique((items ?? []).flatMap(item => {
-    const description = (summaries[item.code] ?? notificationLines([item]).join("")).replace(/[\r\n]/gu, "");
-    return description ? [(headings[item.code] ? headings[item.code] + "\n" : "") + description] : [];
-  }));
+  return notificationLines(items);
 }
 
-const missileInstructionSummaries = {
-  "128":["建物内か地下へ避難してください。ミサイル発射の可能性があります。"],
-  "129":["不審物を見つけたら近づかず、直ちに警察・消防へ通報してください。","ミサイルは通過したとみられます。"],
-  "130":["不審物を見つけたら近づかず、直ちに警察・消防へ通報してください。","ミサイルは海に落下したとみられます。"],
-  "131":["日本へのミサイル飛来はないとみられます。"],
-  "132":["直ちに建物内か地下へ避難してください。","ミサイルが周辺に落下するとみられます。"],
-  "133":["続報を待ち、屋内避難を続けてください。迎撃で破壊されました。破片が落下する可能性があります。"],
-  "134":["続報を待ち、屋内避難を続けてください。ミサイルが周辺に落下したとみられます。"],
-  "135":["日本へのミサイル落下はないとみられます。"]
-};
-
 function dcxInstructionLines(data) {
-  const {content,library,library_version} = data.instruction;
-  const fixedMissileInstruction = data.country.code === "111" && ["2","3"].includes(data.provider.code) && data.hazard.type.code === "8" &&
-    library.code === "1" && library_version.code === "0";
-  const lines = fixedMissileInstruction ? missileInstructionSummaries[content.code] : null;
-  const text = unique((lines ?? label(content).split(/(?<=。)|\r?\n/u))
-    .map(text => text.trim()).filter(Boolean)).join("");
+  const text = label(data.instruction.content).trim();
   return text ? [text] : [];
 }
 
