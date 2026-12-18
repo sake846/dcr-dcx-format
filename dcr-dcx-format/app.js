@@ -9,7 +9,7 @@ const $ = id => document.getElementById(id);
 
 function heading(report) {
   const status = report.status || "試験";
-  const marker = status === "試験" ? "【試験】" : "[" + status + "]";
+  const marker = "【" + status + "】";
   const title = report.title;
   if (report.archive) return marker + (report.group ? " " + report.group : "") + "\n" + title;
   const rcLabel = report.data.report_classification?.labels?.ja || report.data.report_classification?.labels?.en || report.data.report_classification?.code;
