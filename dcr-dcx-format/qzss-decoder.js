@@ -418,9 +418,10 @@ function formatQzss(decoded, received) {
     }
   };
   const regions = unique((data.target_regions??[]).map(label));
+  const newlineRegions = (!archive && cat===8) || (archive && data.target_regions?.[0]?.table==="qzss.dcx.ex1_target_area_code");
   const target = () => {
     if (!regions.length) return;
-    const text = regions.length===47 ? "全国" : regions.join(!archive && cat===8 ? "\n" : "・");
+    const text = regions.length===47 ? "全国" : regions.join(newlineRegions ? "\n" : "・");
     blocks.push(text);
     targetTexts.add(text);
   };
