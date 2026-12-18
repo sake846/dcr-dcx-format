@@ -420,7 +420,7 @@ function formatQzss(decoded, received) {
   const regions = unique((data.target_regions??[]).map(label));
   const target = () => {
     if (!regions.length) return;
-    const text = regions.length===47 ? "全国" : regions.join(cat===8 ? "\n" : "・");
+    const text = regions.length===47 ? "全国" : regions.join(!archive && cat===8 ? "\n" : "・");
     blocks.push(text);
     targetTexts.add(text);
   };
