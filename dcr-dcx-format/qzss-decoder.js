@@ -526,9 +526,18 @@ function formatQzss(decoded, received) {
     const intensityRange = !upper ? lowerText
       : data.intensity_upper?.code === "11" || upper === "〜程度以上" ? lowerText + "以上"
       : upper.startsWith("〜") ? lowerText + upper : lowerText + "〜" + upperShort;
-    const lpgm = label(data.long_period_ground_motion_lower);
+    const lpgmLower = label(data.long_period_ground_motion_lower);
+    const lpgmUpper = label(data.long_period_ground_motion_upper);
     blocks.push(intensityRange);
-    if (data.long_period_ground_motion_lower?.code !== "0" && lpgm && lpgm !== "該当情報なし") blocks.push(lpgm);
+    if (data.long_period_ground_motion_lower?.code !== "0" && lpgmLower && lpgmLower !== "該当情報なし") {
+      const lpgmLowerText = lpgmLower.startsWith("長周期地震動階級") ? "長周期地震動階級 "+lpgmLower.slice(8) : lpgmLower;
+      const lpgmUpperShort = lpgmUpper.replace(/^長周期地震動階級/u, "");
+      const hasUpper = data.long_period_ground_motion_upper?.code !== "0" && lpgmUpper && lpgmUpper !== "該当情報なし";
+      const lpgmRange = !hasUpper ? lpgmLowerText
+        : data.long_period_ground_motion_upper?.code === "6" || lpgmUpper === "〜程度以上" ? lpgmLowerText + "以上"
+        : lpgmUpper.startsWith("〜") ? lpgmLowerText + lpgmUpper : lpgmLowerText + "〜" + lpgmUpperShort;
+      blocks.push(lpgmRange);
+    }
   }
   if (data.observations) blocks.push(...groupByLabel(data.observations,item=>"震度"+label(item.intensity)));
   if (data.occurrence_time?.value) {
