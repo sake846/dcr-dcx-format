@@ -462,7 +462,7 @@ function formatQzss(decoded, received) {
   }
   if (![5,6,14].includes(cat)) target();
   if (cat===1 || cat===2) {
-    blocks.push("震央 "+label(data.epicenter),"規模 M"+label(data.magnitude)+" / 深さ "+label(data.depth));
+    blocks.push("震源 "+label(data.epicenter),"規模 M"+label(data.magnitude)+" / 深さ "+label(data.depth));
   }
   if (cat===1) {
     const lower = label(data.intensity_lower);
@@ -482,7 +482,7 @@ function formatQzss(decoded, received) {
     blocks.push(occText);
     if (cat===3) gapBeforeTexts.add(occText);
   }
-  if (data.position && cat!==12) centre("震央座標",data.position.value.latitude,data.position.value.longitude);
+  if (data.position && cat!==12) centre("震源座標",data.position.value.latitude,data.position.value.longitude);
   if (cat===8) blocks.unshift("🌋 "+label(data.volcano)+" "+label(data.warning));
   if (cat===9) {
     if (label(data.warning_type)) title+="（"+label(data.warning_type)+"）";
