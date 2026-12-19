@@ -417,6 +417,12 @@ function formatQzss(decoded, received) {
       instructionTexts.add(text);
     }
   };
+  const addGapItems = lines => {
+    for (const text of lines) {
+      blocks.push(text);
+      gapBeforeTexts.add(text);
+    }
+  };
   const regions = unique((data.target_regions??[]).map(label));
   const newlineRegions = (!archive && cat===8) || (archive && data.target_regions?.[0]?.table==="qzss.dcx.ex1_target_area_code");
   const target = () => {
@@ -478,14 +484,14 @@ function formatQzss(decoded, received) {
       }
     } else {
       const forecast = item => "🌊 到達 "+(jst(item.arrival.value).slice(6)||"不明")+"／高さ "+label(item.height);
-      blocks.push(...groupByLabel(data.forecasts,forecast,"\n","\n"));
+      addGapItems(groupByLabel(data.forecasts,forecast,"\n","\n"));
     }
   } else if (cat===6) {
     const potential = label(data.tsunamigenic_potential);
     if (data.tsunamigenic_potential.code==="0") blocks.push("津波発生の可能性なし");
     else if (potential) blocks.push("津波発生可能性 "+potential);
     const forecast = item => "🌊 到達予想 "+(item.arrival.value ? jst(item.arrival.value).slice(6) : "時刻不明")+"／津波高 "+label(item.height);
-    blocks.push(...groupByLabel(data.forecasts,forecast,"\n","\n"));
+    addGapItems(groupByLabel(data.forecasts,forecast,"\n","\n"));
   } else if (cat===12) {
     if (status==="取消") {
       title += "（解除）";
@@ -507,10 +513,10 @@ function formatQzss(decoded, received) {
       status="解除";
       title += "（解除）";
       for (const group of warningRegionGroups(data.warnings))
-        blocks.push(regionalLines("☀ 警報解除",group.regions));
+        addGapItems([regionalLines("☀ 警報解除",group.regions)]);
     } else {
       for (const group of warningRegionGroups(data.warnings))
-        blocks.push(regionalLines(marineEmoji(group.code)+" "+(group.code==="0"?"警報解除":group.name),group.regions));
+        addGapItems([regionalLines(marineEmoji(group.code)+" "+(group.code==="0"?"警報解除":group.name),group.regions)]);
     }
   } else {
     addInstructions(notificationLines(data.notifications));
@@ -550,7 +556,7 @@ function formatQzss(decoded, received) {
   if (cat===8) blocks.unshift("🌋 "+label(data.volcano)+" "+label(data.warning));
   if (cat===9) {
     if (label(data.warning_type)) title+="（"+label(data.warning_type)+"）";
-    blocks.push(...groupByLabel(data.forecasts,item=>"🌋 "+label(item.elapsed_time)+"後 "+label(item.warning),"\n","\n"));
+    addGapItems(groupByLabel(data.forecasts,item=>"🌋 "+label(item.elapsed_time)+"後 "+label(item.warning),"\n","\n"));
   }
   if (data.activity_time?.value) {
     blocks.push(label(data.volcano)+" 活動 "+jst(data.activity_time.value));
@@ -561,16 +567,16 @@ function formatQzss(decoded, received) {
         const cleared=data.warning_state.code==="2";
         for (const group of warningRegionGroups(data.warnings)) {
           const heading=cleared ? "☀ 警報解除 "+group.name : weatherEmoji(group.code)+" "+group.name;
-          blocks.push(regionalLines(heading,group.regions));
+          addGapItems([regionalLines(heading,group.regions)]);
         }
       } else if (cat===11) {
         for (const group of warningRegionGroups(data.warnings)) {
           const prefix = group.code==="1" ? "☀ " : ["2","3","4"].includes(group.code) ? "🌊 " : "🚨 ";
-          blocks.push(regionalLines(prefix+(group.code==="1" ? "警報解除" : group.name),group.regions));
+          addGapItems([regionalLines(prefix+(group.code==="1" ? "警報解除" : group.name),group.regions)]);
         }
       } else {
         for (const group of warningRegionGroups(data.warnings))
-          blocks.push(regionalLines(group.name,group.regions));
+          addGapItems([regionalLines(group.name,group.regions)]);
       }
     }
     if (cat===10 && data.warning_state?.code==="2") title+="（解除）";
