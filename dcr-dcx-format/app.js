@@ -420,23 +420,59 @@ async function packetize(report, mode = "meshtastic") {
         prevIsTarget = item.target;
         prevIsInstruction = item.instruction;
       } else if (body) {
-        bodies.push(body);
-        body = "";
-        prevIsTarget = false;
-        prevIsInstruction = false;
-        queue.unshift(item);
+        const splitPair = item.target && item.text.includes("・")
+          ? splitTargetAtNakaguro(item.text, room - bytes(body + sep)) : null;
+        if (splitPair) {
+          bodies.push(body + sep + splitPair[0]);
+          body = "";
+          prevIsTarget = false;
+          prevIsInstruction = false;
+          queue.unshift({...item, text: splitPair[1]});
+        } else {
+          bodies.push(body);
+          body = "";
+          prevIsTarget = false;
+          prevIsInstruction = false;
+          queue.unshift(item);
+        }
       } else {
-        const [first, ...rest] = splitLongBlock(item.text, room, item.target);
-        bodies.push(first);
-        prevIsTarget = false;
-        prevIsInstruction = false;
-        if (rest.length) queue.unshift({text:rest.join(item.text.includes("\n") ? "\n" : ""), target:item.target, instruction:item.instruction});
+        const splitPair = item.target && item.text.includes("・")
+          ? splitTargetAtNakaguro(item.text, room) : null;
+        if (splitPair) {
+          bodies.push(splitPair[0]);
+          prevIsTarget = false;
+          prevIsInstruction = false;
+          queue.unshift({...item, text: splitPair[1]});
+        } else {
+          const [first, ...rest] = splitLongBlock(item.text, room, item.target);
+          bodies.push(first);
+          prevIsTarget = false;
+          prevIsInstruction = false;
+          if (rest.length) queue.unshift({text:rest.join(item.text.includes("\n") ? "\n" : ""), target:item.target, instruction:item.instruction});
+        }
       }
     }
     if (body) bodies.push(body);
   } while (String(bodies.length).length > digits++);
   return bodies.map((body, index) =>
     fragmentPrefix(header, "(" + id + " " + (index + 1) + "/" + bodies.length + ")", index === 0, layout) + body);
+}
+
+function splitTargetAtNakaguro(text, maxBytes) {
+  let cut = 0;
+  let index = 0;
+  while (true) {
+    const next = text.indexOf("・", index);
+    if (next < 0) break;
+    const end = next + 1;
+    if (end < text.length && bytes(text.slice(0, end)) <= maxBytes) {
+      cut = end;
+      index = end;
+    } else {
+      break;
+    }
+  }
+  return cut ? [text.slice(0, cut), text.slice(cut)] : null;
 }
 
 function splitLongBlock(block, room, allowNakaguro = false) {
