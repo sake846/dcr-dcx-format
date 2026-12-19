@@ -333,18 +333,37 @@ function azarashiFormat(report) {
   return {header, blocks, layout:standardLayout};
 }
 
+const nonRegionLinePattern = /^(?:\([0-9A-F]{4} \d+\/\d+\)|(?:☀|🌊|🌋|🌀|⛄|🌧|💨|🌪|🏔|🌫|🚨) |震源 |規模 |震度|長周期地震動階級 |発生 |震源座標 |津波発生可能性 |基準時刻|大きさ |強さ |中心気圧 |最大風速 |最大瞬間風速 |台風中心 |重大度 |発生見込み |継続見込み |主範囲中心 |追加範囲中心 |長半径 |解除$)|[、。]| 活動 \d{2}\/\d{2} \d{2}:\d{2}$/u;
+const isCompactRegionLine = line => Boolean(line) && !nonRegionLinePattern.test(line);
+
+function compactMeshtasticPacket(packet) {
+  const sections = packet.split("\n\n");
+  const hasHeader = /^【.+】/u.test(sections[0] || "");
+  const isFreeText = hasHeader && /\n南海トラフ地震臨時情報/u.test(sections[0]);
+  return sections.map((section, index) => {
+    if ((index === 0 && hasHeader) || isFreeText) return section;
+    const out = [];
+    for (const line of section.split("\n")) {
+      if (out.length && isCompactRegionLine(out[out.length - 1]) && isCompactRegionLine(line)) {
+        out[out.length - 1] += "・" + line;
+      } else {
+        out.push(line);
+      }
+    }
+    return out.join("\n");
+  }).join("\n");
+}
+
 function outputFormat(report, mode) {
   if (mode === "azarashi") return azarashiFormat(report);
-  if (mode === "no-newlines") {
-    const flatten = text => text.replace(/\s*\n\s*/gu, " ").replace(/ {2,}/gu, " ").trim();
-    return {header:flatten(heading(report)), blocks:[flatten(report.blocks.join(" "))].filter(Boolean),
-      layout:{headerSeparator:" ",blockSeparator:" ",markerSeparator:" "}};
-  }
   return {header:heading(report), blocks:report.blocks, layout:standardLayout};
 }
 
 async function packetize(report, mode = "meshtastic") {
   if (report.data.complete === false) return [];
+  if (mode === "no-newlines") {
+    return (await packetize(report, "meshtastic")).map(compactMeshtasticPacket);
+  }
   const {header, blocks, layout} = outputFormat(report, mode);
   const targetSet = new Set(report.targetBlocks ?? []);
   const instructionSet = new Set(report.instructionBlocks ?? []);
@@ -732,7 +751,8 @@ async function render() {
   const report = scenarios[activeReport];
   const mode = $("format").value;
   const selectedFormat = outputFormat(report, mode);
-  const packets = await packetize(report, mode);
+  const loraPackets = mode === "no-newlines" ? await packetize(report, "meshtastic") : null;
+  const packets = loraPackets ? loraPackets.map(compactMeshtasticPacket) : await packetize(report, mode);
   if (requestId !== renderId) return;
 
   const order = $("reverse");
@@ -750,12 +770,16 @@ async function render() {
   const formatNotes = {
     meshtastic:"従来の簡潔な本文形式です。端末プレビューと送信本文に反映します。",
     azarashi:"Azarashiの出力をそのまま使い、200バイト上限を超える場合は分割番号なしで改行位置で分割します。",
-    "no-newlines":"独自表記版の内容を空白でつなぎ、改行を使わずに表示します。"
+    "no-newlines":"LoRaで送受信する独自表記版をもとに空行を省き、改行区切りの地域を「・」区切りにして最低限の改行に整形します。"
   };
   $("format-note").textContent = formatNotes[mode];
+  const byteSummary = !packets.length
+    ? "全ページが揃うまでMesh送信を保留"
+    : loraPackets
+      ? "Mesh " + loraPackets.length + "通 ・ 送信 " + loraPackets.map(bytes).join(" / ") + " バイト（各通最大200） ・ 整形後 " + packets.map(bytes).join(" / ") + " バイト"
+      : "Mesh " + packets.length + "通 ・ " + packets.map(bytes).join(" / ") + " バイト（各通最大200）";
   $("summary").replaceChildren(element("strong","",selectedFormat.header),
-    element("span","",packets.length ? "Mesh " + packets.length + "通 ・ " + packets.map(bytes).join(" / ") + " バイト（各通最大200）"
-      : "全ページが揃うまでMesh送信を保留"),
+    element("span","",byteSummary),
     element("span","",report.manual ? "入力電文 " + report.rx + "件" : report.satellitePages ? "衛星ページ " + report.group : "衛星別の配信記録 " + report.rx + "件"));
   renderDevice("phone",390,420,shown,report);
   renderDeckPro(shown,report);
