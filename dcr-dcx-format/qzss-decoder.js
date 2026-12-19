@@ -184,7 +184,7 @@ function decodeDcr(bits, received) {
       break;
     default:
       // Unknown or reserved payload layouts are not guessed; the original frame remains available in the input details.
-      data.unsupported_payload = {category_code:cat, note:"この災害種別の詳細項目は未対応です。"};
+      data.unsupported_payload = {category_code:cat, note:"この災害種別の詳細項目は未対応。"};
   }
   return {cat,data};
 }
@@ -340,25 +340,26 @@ function unique(items) {
 }
 
 const conciseNotifications = {
-  "101":"今後、若干の海面変動のおそれ。",
-  "102":"今後、若干の海面変動のおそれ（被害の心配なし）。",
+  "101":"若干の海面変動のおそれ。",
+  "102":"若干の海面変動のおそれ（被害の心配なし）。",
   "103":"しばらく海面変動が続く見込み。",
-  "104":"海面変動が続く見込み。海水浴・磯釣り等は注意。",
-  "105":"海面変動が続く見込み。磯釣り等は注意。",
+  "104":"海面変動が続く見込み。海水浴・磯釣り等に注意。",
+  "105":"海面変動が続く見込み。磯釣り等に注意。",
   "107":"大津波警報・津波警報・注意報の発表なし。",
-  "109":"満潮と重なると津波が高くなるため厳重警戒。",
-  "110":"満潮と重なると津波が高くなるため十分注意。",
-  "111":"観測値より高い津波が到達しているおそれ。",
-  "112":"今後、津波がさらに高くなるおそれ。",
-  "113":"沖合観測から推定される沿岸では既に到達と推定。",
-  "114":"観測開始から最大波まで数時間以上かかる場合あり。",
-  "115":"沖合の観測値のため、沿岸ではさらに高くなります。",
-  "121":"＜大津波警報＞甚大被害が発生。直ちに避難、解除まで離れない。津波は繰り返し襲来。",
-  "122":"＜津波警報＞被害が発生。直ちに高台等へ避難、解除まで離れない。津波は繰り返し襲来。",
-  "123":"＜津波注意報＞海・海岸は危険。直ちに海から上がり離れ、解除まで入水・接近禁止。",
+  "109":"満潮と重なるとより高くなる。厳重警戒。",
+  "110":"満潮と重なるとより高くなる。十分注意。",
+  "111":"観測値より高い津波が到達のおそれ。",
+  "112":"津波がさらに高くなるおそれ。",
+  "113":"沖合観測に基づく沿岸では既に到達と推定。",
+  "114":"最大波まで数時間以上かかる場合あり。",
+  "115":"沖合観測値のため沿岸ではさらに高くなる。",
+  "121":"＜大津波警報＞甚大被害発生。直ちに避難、解除まで離れない。繰り返し襲来。",
+  "122":"＜津波警報＞被害発生。直ちに高台等へ避難、解除まで離れない。繰り返し襲来。",
+  "123":"＜津波注意報＞海・海岸は危険。直ちに海から離れ、解除まで入水・接近禁止。",
   "124":"＜津波予報＞若干の海面変動予想（被害の心配なし）。",
   "131":"直ちに避難、解除まで離れない。到達予想より数時間後に最大となる場合あり。",
   "132":"場所により予想より高い津波のおそれ。",
+  "141":"東日本大震災クラスの津波が襲来。",
   "142":"沖合の高波観測で大津波・津波警報へ切替。",
   "143":"沖合の高波観測で大津波・津波警報を更新。",
   "144":"沖合の高波観測で大津波警報へ切替。",
@@ -366,13 +367,13 @@ const conciseNotifications = {
   "146":"沖合の高波観測で津波警報へ切替。",
   "147":"沖合の高波観測で津波警報を更新。",
   "148":"沖合の高波観測で津波の高さ予想を更新。",
-  "149":"直ちに避難してください。",
+  "149":"直ちに避難。",
   "150":"南海トラフ地震臨時情報を発表中。",
   "201":"強い揺れに警戒。",
   "211":"津波警報・注意報を発表中。",
   "212":"日本沿岸で若干の海面変動のおそれ（被害の心配なし）。",
-  "213":"海面変動が続く見込み。海水浴・磯釣り等は注意。",
-  "214":"海面変動が続く見込み。磯釣り等は注意。",
+  "213":"海面変動が続く見込み。海水浴・磯釣り等に注意。",
+  "214":"海面変動が続く見込み。磯釣り等に注意。",
   "215":"津波の心配なし。",
   "216":"震源が海底なら津波のおそれ。",
   "217":"今後の情報に注意。",
@@ -385,12 +386,59 @@ const conciseNotifications = {
   "227":"震源近傍で小さな津波のおそれ（被害の心配なし）。",
   "228":"海域の浅い地震のため津波のおそれ。",
   "229":"日本への津波有無を調査中。",
-  "230":"日本への津波の影響なし。",
+  "230":"日本への津波影響なし。",
   "241":"緊急地震速報を発表中。",
   "242":"緊急地震速報を発表中（最大震度2）。",
   "243":"緊急地震速報を発表中（最大震度1）。",
   "244":"緊急地震速報を発表中（震度1以上未観測）。",
-  "245":"緊急地震速報を発表したが強い揺れは未観測。"
+  "245":"緊急地震速報を発表したが強い揺れは未観測。",
+  "256":"震源要素を訂正。"
+};
+
+const conciseNwpPotentials = {
+  "0":"津波の可能性なし。",
+  "1":"広域で破壊的な津波のおそれ。",
+  "2":"地域的に破壊的な津波のおそれ。",
+  "3":"震源近傍で局地的な破壊的津波のおそれ。",
+  "4":"局地的な破壊的津波の可能性はごく小。"
+};
+
+const conciseDcxInstructions = {
+  "1":"直ちに命を守る最善の行動を。",
+  "127":"直ちに命を守る最善の行動を。",
+  "128":"ミサイル発射。建物内か地下へ避難。",
+  "129":"ミサイル通過。不審物に近づかず警察・消防へ通報。",
+  "130":"ミサイルは海に落下。不審物に注意。",
+  "131":"ミサイルは日本へ飛来しない見込み。",
+  "132":"周辺に落下のおそれ。直ちに建物内か地下へ避難。",
+  "133":"ミサイル迎撃。破片落下のおそれ。屋内へ避難。",
+  "134":"周辺にミサイル落下。続報に注意し屋内へ避難。",
+  "135":"ミサイルは日本へ落下しない見込み。",
+  "255":"直ちに命を守る最善の行動を。",
+  "256":"その場で待機。",
+  "257":"頑丈な建物内・下で待機。",
+  "258":"3階以上で待機。",
+  "259":"地下で待機。",
+  "260":"山で待機。",
+  "261":"水辺で待機。",
+  "262":"化学物質を扱う建物で待機。",
+  "263":"崖など崩れやすい場所で待機。",
+  "512":"速やかに移動。",
+  "513":"頑丈な建物内・下へ移動。",
+  "514":"3階以上へ移動。",
+  "515":"地下へ移動。",
+  "516":"山へ移動。",
+  "517":"水辺へ移動。",
+  "518":"化学物質を扱う建物へ移動。",
+  "519":"崖など崩れやすい場所へ移動。",
+  "768":"接近禁止。",
+  "769":"頑丈な建物内・下に接近禁止。",
+  "770":"3階以上に接近禁止。",
+  "771":"地下に接近禁止。",
+  "772":"山に接近禁止。",
+  "773":"水辺に接近禁止。",
+  "774":"化学物質を扱う建物に接近禁止。",
+  "775":"崖など崩れやすい場所に接近禁止。"
 };
 
 function notificationLines(items) {
@@ -402,7 +450,9 @@ function tsunamiNotificationLines(items) {
 }
 
 function dcxInstructionLines(data) {
-  const text = label(data.instruction.content).trim();
+  const code = data.instruction?.content?.code;
+  const useConcise = Number(data.country?.code) === 111 && Number(data.instruction?.library?.code) === 1 && Number(data.instruction?.library_version?.code) === 0;
+  const text = ((useConcise ? conciseDcxInstructions[code] : undefined) ?? label(data.instruction.content)).trim();
   return text ? [text] : [];
 }
 
@@ -442,9 +492,9 @@ function formatQzss(decoded, received) {
     const state = dcxInformationStatus(data);
     const instruction = data.instruction.content;
     if (instruction.status!=="unsupported" && !["0","126","136"].includes(instruction.code)) addInstructions(dcxInstructionLines(data));
-    if (data.evacuation) blocks.push(data.evacuation.direction.code==="1" ? "追加範囲へ移動" : "追加範囲から離れる");
-    if (data.target_area_status) blocks.push("対象範囲は未対応形式です（国コード "+data.target_area_status.country_code+"／配信元コード "+data.target_area_status.provider_code+"）。元電文を確認してください。");
-    if (data.specific_settings && !data.specific_settings.refined_ellipse) blocks.push("楕円補正コード "+data.specific_settings.type.code+" は未対応のため、中心座標は基本値です。");
+    if (data.evacuation) blocks.push(data.evacuation.direction.code==="1" ? "追加範囲へ移動。" : "追加範囲から離れる。");
+    if (data.target_area_status) blocks.push("対象範囲は未対応（国コード "+data.target_area_status.country_code+"／配信元 "+data.target_area_status.provider_code+"）。元電文を確認。");
+    if (data.specific_settings && !data.specific_settings.refined_ellipse) blocks.push("楕円補正コード "+data.specific_settings.type.code+" は未対応（中心座標は基本値）。");
     target();
     if (!state.test && !state.cleared && !state.jAlert) {
       const severity = ["","中程度","重大","極めて重大"][Number(data.severity.code)];
@@ -487,9 +537,9 @@ function formatQzss(decoded, received) {
       addGapItems(groupByLabel(data.forecasts,forecast,"\n","\n"));
     }
   } else if (cat===6) {
-    const potential = label(data.tsunamigenic_potential);
-    if (data.tsunamigenic_potential.code==="0") blocks.push("津波発生の可能性なし");
-    else if (potential) blocks.push("津波発生可能性 "+potential);
+    const potential = conciseNwpPotentials[data.tsunamigenic_potential.code];
+    if (potential) blocks.push(potential);
+    else if (label(data.tsunamigenic_potential)) blocks.push("津波発生可能性 "+label(data.tsunamigenic_potential));
     const forecast = item => "🌊 到達予想 "+(item.arrival.value ? jst(item.arrival.value).slice(6) : "時刻不明")+"／津波高 "+label(item.height);
     addGapItems(groupByLabel(data.forecasts,forecast,"\n","\n"));
   } else if (cat===12) {
@@ -499,7 +549,7 @@ function formatQzss(decoded, received) {
     } else {
       if (data.typhoon_number.value) blocks.push("🌀 台風第"+String(data.typhoon_number.value).padStart(2,"0")+"号");
       if (data.reference_time.value) blocks.push("基準時刻 "+jst(data.reference_time.value)+"（"+label(data.reference_time_type)+"）");
-      if (data.elapsed_hours.value) blocks.push("情報は基準時刻から"+data.elapsed_hours.value+"時間後");
+      if (data.elapsed_hours.value) blocks.push("基準時刻から"+data.elapsed_hours.value+"時間後");
       if (data.scale_category.code!=="0") blocks.push("大きさ "+label(data.scale_category));
       if (data.intensity_category.code!=="0") blocks.push("強さ "+label(data.intensity_category));
       if (data.central_pressure.value) blocks.push("中心気圧 "+data.central_pressure.value+"hPa");
