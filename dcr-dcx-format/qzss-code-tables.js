@@ -82,3 +82,13 @@ Object.assign(qzssLabels, {
     "14":{ja:"海上",en:"Marine"}
   }
 });
+
+// Preserve English labels before qzss-complete-tables.js overwrites tables with ja-only entries.
+const qzssEnLabels = Object.fromEntries(
+  Object.entries(qzssLabels)
+    .map(([table, entries]) => [
+      table,
+      Object.fromEntries(Object.entries(entries).filter(([, v]) => v && v.en).map(([k, v]) => [k, v.en]))
+    ])
+    .filter(([, entries]) => Object.keys(entries).length)
+);

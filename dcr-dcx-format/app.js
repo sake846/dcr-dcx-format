@@ -356,6 +356,7 @@ function compactMeshtasticPacket(packet) {
 
 function outputFormat(report, mode) {
   if (mode === "azarashi") return azarashiFormat(report);
+  if (mode === "english") return formatQzssEnglish(report);
   return {header:heading(report), blocks:report.blocks, layout:standardLayout};
 }
 
@@ -364,10 +365,12 @@ async function packetize(report, mode = "meshtastic") {
   if (mode === "no-newlines") {
     return (await packetize(report, "meshtastic")).map(compactMeshtasticPacket);
   }
-  const {header, blocks, layout} = outputFormat(report, mode);
-  const targetSet = new Set(report.targetBlocks ?? []);
-  const instructionSet = new Set(report.instructionBlocks ?? []);
-  const gapBeforeSet = new Set(report.gapBeforeBlocks ?? []);
+  const fmt = outputFormat(report, mode);
+  const {header, blocks, layout} = fmt;
+  const useGapRules = mode === "meshtastic" || mode === "english";
+  const targetSet = new Set(fmt.targetBlocks ?? report.targetBlocks ?? []);
+  const instructionSet = new Set(fmt.instructionBlocks ?? report.instructionBlocks ?? []);
+  const gapBeforeSet = new Set(fmt.gapBeforeBlocks ?? report.gapBeforeBlocks ?? []);
   const isTarget = text => targetSet.has(text) || /^対象 /u.test(text);
   const isInstruction = text => instructionSet.has(text);
   const joinWithTargetGap = list => {
@@ -375,7 +378,7 @@ async function packetize(report, mode = "meshtastic") {
     for (const b of list) {
       const t = isTarget(b), ins = isInstruction(b);
       if (acc) {
-        const sep = mode === "meshtastic" && (t || prevTarget || gapBeforeSet.has(b) || (prevInstr && !ins))
+        const sep = useGapRules && (t || prevTarget || gapBeforeSet.has(b) || (prevInstr && !ins))
           ? "\n\n" : layout.blockSeparator;
         acc += sep + b;
       } else {
@@ -391,7 +394,7 @@ async function packetize(report, mode = "meshtastic") {
   if (mode === "azarashi") {
     return splitLongBlock(all, limit).map(chunk => chunk.replace(/^\n+|\n+$/gu, "")).filter(Boolean);
   }
-  const identity = [report.archive ? null : report.time, report.archive, report.status, report.title, blocks];
+  const identity = [report.archive ? null : report.time, report.archive, fmt.status ?? report.status, fmt.title ?? report.title, blocks];
   const hash = await crypto.subtle.digest("SHA-256", encoder.encode(JSON.stringify(identity)));
   const id = Array.from(new Uint8Array(hash).slice(0, 2), part => part.toString(16).padStart(2,"0")).join("").toUpperCase();
   let digits = 1;
@@ -412,7 +415,7 @@ async function packetize(report, mode = "meshtastic") {
     while (queue.length) {
       const item = queue.shift();
       const room = bodies.length ? continuationRoom : firstRoom;
-      const sep = mode === "meshtastic" && (item.target || prevIsTarget || item.gapBefore || (prevIsInstruction && !item.instruction))
+      const sep = useGapRules && (item.target || prevIsTarget || item.gapBefore || (prevIsInstruction && !item.instruction))
         ? "\n\n" : layout.blockSeparator;
       const next = body ? body + sep + item.text : item.text;
       if (bytes(next) <= room) {
@@ -806,7 +809,8 @@ async function render() {
   const formatNotes = {
     meshtastic:"従来の簡潔な本文形式です。端末プレビューと送信本文に反映します。",
     azarashi:"Azarashiの出力をそのまま使い、200バイト上限を超える場合は分割番号なしで改行位置で分割します。",
-    "no-newlines":"LoRaで送受信する独自表記版をもとに空行を省き、改行区切りの地域を「・」区切りにして最低限の改行に整形します。"
+    "no-newlines":"LoRaで送受信する独自表記版をもとに空行を省き、改行区切りの地域を「・」区切りにして最低限の改行に整形します。",
+    english:"独自表記版と同じ構成・分割ルールで英語表記に変換します（未収録の固有地名や南海トラフ原文は日本語のまま残ります）。"
   };
   $("format-note").textContent = formatNotes[mode];
   const byteSummary = !packets.length

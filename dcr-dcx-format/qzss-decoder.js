@@ -703,3 +703,318 @@ function archiveReports(archive) {
   return assembleNankai(reports.values());
 }
 
+const labelEn = field => field?.labels?.en ||
+  (typeof qzssEnLabels !== "undefined" ? qzssEnLabels[field?.table]?.[field?.code] : undefined) ||
+  field?.labels?.ja || (field?.code != null ? "Code " + field.code : String(field?.value ?? ""));
+
+const conciseNotificationsEn = {
+  "101":"Slight sea-level change possible.",
+  "102":"Slight sea-level change possible (no damage expected).",
+  "103":"Sea-level changes expected to continue.",
+  "104":"Sea-level changes continue. Caution for swimming/fishing.",
+  "105":"Sea-level changes continue. Caution for shore fishing.",
+  "107":"No tsunami warnings or advisories in effect.",
+  "109":"Higher waves at high tide. Extreme caution.",
+  "110":"Higher waves at high tide. Caution.",
+  "111":"Higher waves than observed may have arrived.",
+  "112":"Tsunami height may rise further.",
+  "113":"Tsunami may have already reached estimated coasts.",
+  "114":"Max wave may arrive several hours after onset.",
+  "115":"Offshore reading; coastal waves will be higher.",
+  "121":"<Major Tsunami Warning> Severe damage. Evacuate now until lifted. Repeated waves.",
+  "122":"<Tsunami Warning> Damage expected. Evacuate to high ground until lifted. Repeated waves.",
+  "123":"<Tsunami Advisory> Sea/coast dangerous. Leave shore now; stay out until lifted.",
+  "124":"<Tsunami Forecast> Slight sea-level change (no damage expected).",
+  "131":"Evacuate now until lifted. Max wave may arrive hours after ETA.",
+  "132":"Waves may exceed forecast in some areas.",
+  "141":"Major tsunami comparable to 2011 earthquake expected.",
+  "142":"Upgraded to Major/Tsunami Warning from offshore gauge.",
+  "143":"Updated Major/Tsunami Warning from offshore gauge.",
+  "144":"Upgraded to Major Tsunami Warning from offshore gauge.",
+  "145":"Updated Major Tsunami Warning from offshore gauge.",
+  "146":"Upgraded to Tsunami Warning from offshore gauge.",
+  "147":"Updated Tsunami Warning from offshore gauge.",
+  "148":"Updated tsunami height forecast from offshore gauge.",
+  "149":"Evacuate immediately.",
+  "150":"Nankai Trough Earthquake Info in effect.",
+  "201":"Brace for strong shaking.",
+  "211":"Tsunami warning/advisory in effect.",
+  "212":"Slight sea-level change along Japan coasts (no damage).",
+  "213":"Sea-level changes continue. Caution for swimming/fishing.",
+  "214":"Sea-level changes continue. Caution for shore fishing.",
+  "215":"No tsunami danger.",
+  "216":"Tsunami possible if hypocenter is offshore.",
+  "217":"Monitor further updates.",
+  "221":"Wide-area Pacific tsunami possible.",
+  "222":"Pacific tsunami possible.",
+  "223":"NW Pacific tsunami possible.",
+  "224":"Wide-area Indian Ocean tsunami possible.",
+  "225":"Indian Ocean tsunami possible.",
+  "226":"Local tsunami possible near epicenter.",
+  "227":"Minor local tsunami possible (no damage expected).",
+  "228":"Shallow offshore quake; tsunami possible.",
+  "229":"Checking tsunami threat to Japan.",
+  "230":"No tsunami impact on Japan.",
+  "241":"EEW issued for this earthquake.",
+  "242":"EEW issued (max Shindo 2).",
+  "243":"EEW issued (max Shindo 1).",
+  "244":"EEW issued (no Shindo 1+ observed).",
+  "245":"EEW issued; no strong shaking observed.",
+  "256":"Hypocenter data corrected.",
+  "500":"Other disaster prevention notice."
+};
+
+const conciseNwpPotentialsEn = {
+  "0":"No tsunami potential.",
+  "1":"Wide-area destructive tsunami possible.",
+  "2":"Regional destructive tsunami possible.",
+  "3":"Local destructive tsunami possible near epicenter.",
+  "4":"Very small local tsunami potential."
+};
+
+const conciseDcxInstructionsEn = {
+  "1":"Take the best action now to save your life.",
+  "127":"Take the best action now to save your life.",
+  "128":"Missile launched. Shelter indoors or underground.",
+  "129":"Missile passed. Avoid suspicious objects; call police/fire.",
+  "130":"Missile fell in sea. Watch for suspicious objects.",
+  "131":"Missile not expected to fly over Japan.",
+  "132":"Possible impact nearby. Shelter indoors or underground now.",
+  "133":"Missile intercepted. Debris risk; stay indoors.",
+  "134":"Missile impacted nearby. Stay indoors and monitor updates.",
+  "135":"Missile not expected to impact Japan.",
+  "255":"Take the best action now to save your life.",
+  "256":"Stay in place.",
+  "257":"Stay inside/under a sturdy building.",
+  "258":"Stay on 3rd floor or higher.",
+  "259":"Stay underground.",
+  "260":"Stay on high ground/mountain.",
+  "261":"Stay near water.",
+  "262":"Stay in a building handling chemicals.",
+  "263":"Stay near cliffs/collapse-prone areas.",
+  "512":"Move promptly.",
+  "513":"Move inside/under a sturdy building.",
+  "514":"Move to 3rd floor or higher.",
+  "515":"Move underground.",
+  "516":"Move to high ground/mountain.",
+  "517":"Move to water area.",
+  "518":"Move to a building handling chemicals.",
+  "519":"Move to cliffs/collapse-prone areas.",
+  "768":"Keep away.",
+  "769":"Keep away from sturdy buildings.",
+  "770":"Keep away from 3rd floor or higher.",
+  "771":"Keep away from underground.",
+  "772":"Keep away from mountains.",
+  "773":"Keep away from water areas.",
+  "774":"Keep away from buildings handling chemicals.",
+  "775":"Keep away from cliffs/collapse-prone areas."
+};
+
+const dcrClassEn = {"0":"Unused","1":"Max Priority","2":"Priority","3":"Normal","7":"Training/Test"};
+const dcrItEn = {"発表":"Issue","訂正":"Correction","取消":"Cancel"};
+const dcrSerialEn = {"1":"Investigating","2":"Warning","3":"Advisory","4":"Update","5":"Megaquake Advisory","6":"Megaquake Alert","7":"End"};
+const dcrAshTypeEn = {"1":"Preliminary","2":"Detailed"};
+const dcrAshCodeEn = {"1":"Low ash fall","2":"Moderate ash fall","3":"Heavy ash fall","4":"Small lapilli","7":"Other"};
+const dcrIntensityShortEn = {"1":"0","2":"1","3":"2","4":"3","5":"4","6":"5-","7":"5+","8":"6-","9":"6+","10":"7","11":"+"};
+const dcrObsIntensityEn = {"1":"<4","2":"4","3":"5-","4":"5+","5":"6-","6":"6+","7":"7"};
+const dcrFloodLevelEn = {"1":"Warning Lifted","2":"Flood Alert","3":"Flood Danger","4":"Flood Occurring"};
+const dcrMarineCodeEn = {"0":"Warning Lifted","10":"Icing","11":"Dense Fog","12":"Swell","20":"Strong Wind","21":"Gale","22":"Storm","23":"Typhoon","31":"Other"};
+const dcrWeatherCodeEn = {"1":"Heavy Snow Emergency","2":"Heavy Rain Emergency","3":"Storm Emergency","4":"Blizzard Emergency","5":"Storm Surge Emergency","6":"High Wave Emergency","7":"Heavy Rain","21":"Flood Warning","22":"Tornado Advisory","23":"Landslide Alert","31":"Other"};
+const dcrTyphoonRefTypeEn = {"1":"Analysis","2":"Forecast","3":"Estimated"};
+const dcrTyphoonScaleEn = {"0":"None","1":"Large","2":"Very Large"};
+const dcrTyphoonIntensityEn = {"0":"None","1":"Strong","2":"Very Strong","3":"Violent"};
+const dcxProviderEn = {1:"L-Alert",2:"J-Alert (FDMA)",3:"J-Alert (Ministries)",4:"Local Gov"};
+const dcxStatusEn = {"試験":"Test","避難解除":"All Clear","誤報取消":"False Alarm Cancel","解除":"Lifted","更新":"Update","警報":"Alert"};
+
+function formatQzssEnglish(report) {
+  const {cat, data, archive, time} = report;
+  const blocks = [], targetTexts = new Set(), instructionTexts = new Set(), gapBeforeTexts = new Set();
+  const addInstructions = lines => {
+    for (const text of lines) { blocks.push(text); instructionTexts.add(text); }
+  };
+  const addGapItems = lines => {
+    for (const text of lines) { blocks.push(text); gapBeforeTexts.add(text); }
+  };
+  const cleanEnPref = s => String(s || "").replace(/\s+(Prefecture|Metropolis)$/u, "");
+  const regions = unique((data.target_regions ?? []).map(r => cleanEnPref(labelEn(r))));
+  const newlineRegions = (!archive && cat === 8) || (archive && data.target_regions?.[0]?.table === "qzss.dcx.ex1_target_area_code");
+  const target = () => {
+    if (!regions.length) return;
+    const text = regions.length === 47 ? "Nationwide" : regions.join(newlineRegions ? "\n" : ", ");
+    blocks.push(text);
+    targetTexts.add(text);
+  };
+  const centre = (name, lat, lon) => blocks.push(name + " " + lat.toFixed(6) + "," + lon.toFixed(6));
+
+  if (archive) {
+    const provider = Number(data.provider.code);
+    const group = Number(data.country.code) === 111 ? dcxProviderEn[provider] : undefined;
+    const state = dcxInformationStatus(data);
+    const status = dcxStatusEn[state.status] || state.status;
+    const instruction = data.instruction.content;
+    if (instruction.status !== "unsupported" && !["0","126","136"].includes(instruction.code)) {
+      const useConcise = Number(data.country?.code) === 111 && Number(data.instruction?.library?.code) === 1 && Number(data.instruction?.library_version?.code) === 0;
+      const text = ((useConcise ? conciseDcxInstructionsEn[instruction.code] : undefined) ?? labelEn(instruction)).trim();
+      if (text) addInstructions([text]);
+    }
+    if (data.evacuation) blocks.push(data.evacuation.direction.code === "1" ? "Move to extra area." : "Leave extra area.");
+    if (data.target_area_status) blocks.push("Unsupported target area (Country " + data.target_area_status.country_code + " / Provider " + data.target_area_status.provider_code + "). Check raw frame.");
+    if (data.specific_settings && !data.specific_settings.refined_ellipse) blocks.push("Ellipse refinement code " + data.specific_settings.type.code + " unsupported (base center shown).");
+    target();
+    if (!state.test && !state.cleared && !state.jAlert) {
+      const severity = ["","Moderate","Severe","Extreme"][Number(data.severity.code)];
+      if (severity) blocks.push("Severity " + severity);
+    }
+    if (data.onset.value) blocks.push("Onset " + jst(data.onset.value));
+    const duration = ["","<6h","6-12h","12-24h"][Number(data.duration.code)];
+    if (duration) blocks.push("Duration " + duration);
+    const ellipse = (name, item) => {
+      if (!item) return;
+      const {centre:pt, semi_major_axis_km:maj, semi_minor_axis_km:min, azimuth_deg:az} = item.value;
+      centre(name, pt.latitude_deg, pt.longitude_deg);
+      blocks.push("Maj " + maj + "km / Min " + min + "km / Az " + az + "deg (E-ref)");
+    };
+    ellipse("Main Ctr", data.specific_settings?.refined_ellipse ?? data.main_ellipse);
+    ellipse("Extra Ctr", data.evacuation?.ellipse);
+    const title = labelEn(data.hazard?.type) || ("Hazard Code " + cat);
+    const header = "[" + status + "]" + (group ? " " + group : "") + "\n" + title;
+    return {header, blocks:unique(blocks), targetBlocks:[...targetTexts], instructionBlocks:[...instructionTexts], gapBeforeBlocks:[...gapBeforeTexts], layout:standardLayout, time, archive, status, title};
+  }
+
+  let title = {1:"EEW",2:"Earthquake (Hypocenter)",3:"Earthquake (Intensity)",4:"Nankai Trough Eq Info",5:"Tsunami Info",6:"NW Pacific Tsunami Info",
+    8:"Volcano Info",9:"Ash Fall Forecast",10:"Weather Info",11:"Flood Info",12:"Typhoon Info",14:"Marine Info"}[cat] || ("MT43 Hazard (Code " + cat + ")");
+  const itStatus = dcrInformationStatus(cat, data.information_type.code);
+  const rcCode = data.report_classification?.code;
+  const rc = dcrClassEn[rcCode] || labelEn(data.report_classification);
+  const status = dcrItEn[itStatus] || itStatus;
+
+  const groupEn = (items, keyFn, sep = "\n", regionSep = "\n") => {
+    const groups = new Map();
+    for (const item of items) {
+      const k = keyFn(item);
+      if (!groups.has(k)) groups.set(k, new Set());
+      groups.get(k).add(cleanEnPref(labelEn(item.region)));
+    }
+    return Array.from(groups, ([k, rs]) => k + sep + Array.from(rs).join(regionSep));
+  };
+  const warnGroupsEn = (items, mapFn) => {
+    const groups = new Map();
+    for (const item of items) {
+      const code = item.warning.code;
+      if (!groups.has(code)) groups.set(code, {code, name:mapFn(code) || labelEn(item.warning), regions:new Set()});
+      groups.get(code).regions.add(cleanEnPref(labelEn(item.region)));
+    }
+    return [...groups.values()].map(g => ({...g, regions:[...g.regions]}));
+  };
+  const notifEn = items => unique((items ?? []).map(i => (conciseNotificationsEn[i.code] ?? labelEn(i)).trim()).filter(Boolean));
+  const depthText = field => field?.code ? field.code + "km" : labelEn(field);
+  const magText = field => field?.code ? (Number(field.code) / 10).toFixed(1) : labelEn(field);
+
+  if (cat === 5) {
+    const cleared = data.warning.code === "2" || itStatus === "取消";
+    const wLabel = labelEn(data.warning);
+    if (wLabel) title = "Tsunami Info (" + wLabel + ")";
+    const notes = cleared ? (data.notifications ?? []).filter(i => i.code === "103") : data.notifications;
+    addInstructions(notifEn(notes));
+    const fRegions = unique(data.forecasts.map(i => cleanEnPref(labelEn(i.region))));
+    if (cleared) {
+      if (fRegions.length) {
+        const text = "☀ Warning Lifted\n" + fRegions.join("\n");
+        blocks.push(text);
+        targetTexts.add(text);
+      }
+    } else {
+      addGapItems(groupEn(data.forecasts, i => "🌊 ETA " + (jst(i.arrival.value).slice(6) || "Unknown") + " / H " + labelEn(i.height)));
+    }
+  } else if (cat === 6) {
+    const pot = conciseNwpPotentialsEn[data.tsunamigenic_potential.code];
+    if (pot) blocks.push(pot);
+    else if (labelEn(data.tsunamigenic_potential)) blocks.push("Potential " + labelEn(data.tsunamigenic_potential));
+    addGapItems(groupEn(data.forecasts, i => "🌊 ETA " + (i.arrival.value ? jst(i.arrival.value).slice(6) : "Unknown") + " / H " + labelEn(i.height)));
+  } else if (cat === 12) {
+    if (itStatus === "取消") {
+      title += " (Lifted)";
+      blocks.push("Lifted");
+    } else {
+      if (data.typhoon_number.value) blocks.push("🌀 Typhoon No." + String(data.typhoon_number.value).padStart(2, "0"));
+      if (data.reference_time.value) blocks.push("Ref " + jst(data.reference_time.value) + " (" + (dcrTyphoonRefTypeEn[data.reference_time_type.code] || labelEn(data.reference_time_type)) + ")");
+      if (data.elapsed_hours.value) blocks.push("+" + data.elapsed_hours.value + "h from Ref");
+      if (data.scale_category.code !== "0") blocks.push("Scale " + (dcrTyphoonScaleEn[data.scale_category.code] || labelEn(data.scale_category)));
+      if (data.intensity_category.code !== "0") blocks.push("Intensity " + (dcrTyphoonIntensityEn[data.intensity_category.code] || labelEn(data.intensity_category)));
+      if (data.central_pressure.value) blocks.push("Pressure " + data.central_pressure.value + "hPa");
+      if (data.maximum_wind_speed.value) blocks.push("Max Wind " + data.maximum_wind_speed.value + "m/s");
+      if (data.maximum_gust_speed.value) blocks.push("Gust " + data.maximum_gust_speed.value + "m/s");
+      if (data.typhoon_number.value) centre("Center", data.position.value.latitude, data.position.value.longitude);
+    }
+  } else if (cat === 14) {
+    const cleared = data.warnings.length > 0 && data.warnings.every(i => i.warning.code === "0");
+    if (cleared) {
+      title += " (Lifted)";
+      for (const g of warnGroupsEn(data.warnings, c => dcrMarineCodeEn[c])) addGapItems([regionalLines("☀ Warning Lifted", g.regions)]);
+    } else {
+      for (const g of warnGroupsEn(data.warnings, c => dcrMarineCodeEn[c])) addGapItems([regionalLines(marineEmoji(g.code) + " " + g.name, g.regions)]);
+    }
+  } else {
+    addInstructions(notifEn(data.notifications));
+  }
+
+  if (![5,6,14].includes(cat)) target();
+  if (cat === 1 || cat === 2) {
+    blocks.push("Origin " + labelEn(data.epicenter), "M" + magText(data.magnitude) + " / Depth " + depthText(data.depth));
+  }
+  if (cat === 1) {
+    const lo = dcrIntensityShortEn[data.intensity_lower?.code] || labelEn(data.intensity_lower);
+    const hiCode = data.intensity_upper?.code;
+    const hi = dcrIntensityShortEn[hiCode] || labelEn(data.intensity_upper);
+    blocks.push("Shindo " + (hiCode === "11" ? lo + "+" : hi && hi !== lo ? lo + "-" + hi : lo));
+    const lgLo = Number(data.long_period_ground_motion_lower?.code || 0);
+    const lgHi = Number(data.long_period_ground_motion_upper?.code || 0);
+    if (lgLo > 0) {
+      const l = String(Math.max(0, lgLo - 1));
+      const h = lgHi === 6 ? "+" : lgHi > 0 ? String(Math.max(0, lgHi - 1)) : "";
+      blocks.push("LPGM Class " + (h === "+" ? l + "+" : h ? l + "-" + h : l));
+    }
+  }
+  if (data.observations) blocks.push(...groupEn(data.observations, i => "Shindo " + (dcrObsIntensityEn[i.intensity.code] || labelEn(i.intensity)), " ", ", "));
+  if (data.occurrence_time?.value) {
+    const occText = "Occurred " + jst(data.occurrence_time.value);
+    blocks.push(occText);
+    if (cat === 3) gapBeforeTexts.add(occText);
+  }
+  if (data.position && cat !== 12) centre("Coord", data.position.value.latitude, data.position.value.longitude);
+  if (cat === 8) blocks.unshift("🌋 " + labelEn(data.volcano) + " " + labelEn(data.warning));
+  if (cat === 9) {
+    const ashT = dcrAshTypeEn[data.warning_type?.code] || labelEn(data.warning_type);
+    if (ashT) title += " (" + ashT + ")";
+    addGapItems(groupEn(data.forecasts, i => "🌋 +" + i.elapsed_time.code + "h " + (dcrAshCodeEn[i.warning.code] || labelEn(i.warning))));
+  }
+  if (data.activity_time?.value) blocks.push(labelEn(data.volcano) + " Activity " + jst(data.activity_time.value));
+  if (data.warnings) {
+    if (cat !== 14) {
+      if (cat === 10) {
+        const cleared = data.warning_state.code === "2";
+        for (const g of warnGroupsEn(data.warnings, c => dcrWeatherCodeEn[c])) {
+          addGapItems([regionalLines(cleared ? "☀ Lifted " + g.name : weatherEmoji(g.code) + " " + g.name, g.regions)]);
+        }
+      } else if (cat === 11) {
+        for (const g of warnGroupsEn(data.warnings, c => dcrFloodLevelEn[c])) {
+          const prefix = g.code === "1" ? "☀ " : ["2","3","4"].includes(g.code) ? "🌊 " : "🚨 ";
+          addGapItems([regionalLines(prefix + g.name, g.regions)]);
+        }
+      } else {
+        for (const g of warnGroupsEn(data.warnings, () => "")) addGapItems([regionalLines(g.name, g.regions)]);
+      }
+    }
+    if (cat === 10 && data.warning_state?.code === "2") title += " (Lifted)";
+    if (cat === 11 && data.warnings.length && data.warnings.every(i => i.warning.code === "1")) title += " (Lifted)";
+  }
+  if (data.unsupported_payload) blocks.push("Details for this hazard category are unsupported.");
+  if (data.page && (dcrSerialEn[data.information_serial?.code] || labelEn(data.information_serial))) {
+    title += " (" + (dcrSerialEn[data.information_serial.code] || labelEn(data.information_serial)) + ")";
+  }
+  if (cat === 4 && report.original) blocks.push(report.original);
+  if (itStatus && itStatus !== "発表" && !(itStatus === "取消" && title.includes("(Lifted)"))) title += " (" + status + ")";
+  const header = (rc ? "[" + rc + "] " : "") + time + " Issued\n" + title;
+  return {header, blocks:unique(blocks), targetBlocks:[...targetTexts], instructionBlocks:[...instructionTexts], gapBeforeBlocks:[...gapBeforeTexts], layout:standardLayout, time, archive, status, title};
+}
+
